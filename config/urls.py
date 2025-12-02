@@ -30,6 +30,7 @@ schema_view = get_schema_view(
 
 urlpatterns = [
     path('contrib/', include('contrib.urls')),
+    path('localidade/', include('localidades.urls')),
 ]
 
 

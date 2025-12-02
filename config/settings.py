@@ -50,7 +50,8 @@ INSTALLED_APPS += [
 
 # local apps
 INSTALLED_APPS += [
-    'contrib'
+    'contrib',
+    'localidades',
 ]
 
 MIDDLEWARE = [

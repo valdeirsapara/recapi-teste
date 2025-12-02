@@ -1,0 +1,10 @@
+.env
+
+
+ENV/
+venv/
+env/
+
+*.pyc
+
+*.sqlite3

@@ -1,0 +1,40 @@
+[
+    {
+        "name":"GLOBAL",
+        "descrpition":"Configurações gerais",
+        "internal":true,
+        "arguments":[
+            {
+                "name":"SITE_NAME",
+                "type":"text",
+                "default":"SISLAB",
+                "label":"Nome do site"
+            }
+        ]
+    },
+    {
+        "name":"Hik_patternpro",
+        "descrpition":"Configurações para a hikvision",
+        "internal":true,
+        "arguments":[
+            {
+                "name":"HIK_BASE_URL",
+                "type":"text",
+                "default":"https://api.hik-partner.com",
+                "label":"URL base da API da Hikvision"
+            },
+            {
+                "name":"APP_KEY",
+                "type":"text",
+                "default":"",
+                "label":"App Key"
+            },
+            {
+                "name":"SECRET_KEY",
+                "type":"text",
+                "default":"",
+                "label":"Secret Key"
+            }
+        ]
+    }
+]

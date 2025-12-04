@@ -29,24 +29,8 @@ class HikvisionService:
 
         response = requests.post(url, headers=self.headers, json=data)
         response.raise_for_status()
-        print("response.json()", response.json())
         return {
             "access_token": response.json()['data']["accessToken"],
             "expires_in": response.json()['data']["expireTime"],
             "area_domain": response.json()['data']["areaDomain"]
         }
-
-    def get_locations(self, page: int = None, page_size: int = None, search: str = None):
-        url = f"{self.area_domain}/api/hpcgw/v1/site/search"
-        payload = {}
-
-        if page:
-            payload["page"] = page
-        if page_size:
-            payload["pageSize"] = page_size
-        if search:
-            payload["search"] = search
-
-        response = requests.post(url, headers=self.headers, json=payload)
-        response.raise_for_status()
-        return response

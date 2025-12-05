@@ -5,14 +5,14 @@ from constance import config as constance_configs
 
 @cache
 class HikvisionService:
-    def __init__(self, base_url: str = constance_configs.HIK_BASE_URL,
-     app_key: str = constance_configs.APP_KEY,
-     secret_key: str = constance_configs.SECRET_KEY,
+    def __init__(self, base_url: str = None,
+     app_key: str = None,
+     secret_key: str = None,
      timeout: int = 10
      ):
-        self.base_url = base_url
+        self.base_url = base_url or constance_configs.HIK_BASE_URL
         self.headers = {"Content-Type": "application/json"}
-        response_token = self.get_token(app_key, secret_key)
+        response_token = self.get_token(app_key or constance_configs.APP_KEY, secret_key or constance_configs.SECRET_KEY)
         self.access_token = response_token["access_token"]
         self.expires_in = response_token["expires_in"]
         self.area_domain = response_token["area_domain"]
@@ -29,8 +29,9 @@ class HikvisionService:
 
         response = requests.post(url, headers=self.headers, json=data)
         response.raise_for_status()
-        return {
-            "access_token": response.json()['data']["accessToken"],
-            "expires_in": response.json()['data']["expireTime"],
-            "area_domain": response.json()['data']["areaDomain"]
-        }
+        if response.status_code == 200:
+            return {
+                "access_token": response.json()['data']["accessToken"],
+                "expires_in": response.json()['data']["expireTime"],
+                "area_domain": response.json()['data']["areaDomain"]
+            }

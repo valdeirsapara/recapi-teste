@@ -28,13 +28,13 @@ class LocalidadesService:
 
     def add(self,
      name: str,
-     timeZone:int,
-     siteCity: str,
-     siteState: str,
-     siteStreet: str,
-     location: str,
-     timeSync: bool,
-     sharedInfo_shareType: int
+     timeZone:int = 223,
+     siteCity: str = None,
+     siteState: str = None,
+     siteStreet: str = None,
+     location: str = None,
+     timeSync: bool = None,
+     sharedInfo_shareType: int = None
     ):
         payload = {
             "name": name,
@@ -47,5 +47,38 @@ class LocalidadesService:
             "sharedInfo_shareType": sharedInfo_shareType
         }
         response = requests.post(self.base_url + "/add", headers=self.api.headers, json=payload)
+        response.raise_for_status()
+        return response
+
+    def update(
+     self,
+     id: str,
+     name: str = None,
+     timeZone:int = None,
+     siteCity: str = None,
+     siteState: str = None,
+     siteStreet: str = None,
+     location: str = None,
+    ):
+        url = f"{self.base_url}/{id}/update"
+        payload = {
+            "name": name, 
+            "timeZone": timeZone,
+            "siteCity": siteCity,
+            "siteState": siteState,
+            "siteStreet": siteStreet,
+            "location": location
+        }
+        response = requests.post(
+            url,
+            headers=self.api.headers,
+            json=payload
+        )
+        response.raise_for_status()
+        return response
+
+    def delete(self, id: str):
+        url = f"{self.base_url}/{id}/delete"
+        response = requests.post(url, headers=self.api.headers)
         response.raise_for_status()
         return response

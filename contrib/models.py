@@ -6,8 +6,6 @@ from django_currentuser.db.models import CurrentUserField
 from . import managers
 
 
-
-
 # Create your models here.
 class AuditoriaMixin(models.Model):
     criado_por = CurrentUserField(
@@ -79,3 +77,16 @@ class AuditoriaMixin(models.Model):
         self.desativado_em = None
         self.save()
 
+
+
+class ServiceProvider():
+    class Meta:
+        abstract = True
+
+    HIKVISION = 'hikvision'
+
+    @classmethod
+    def get_choices(cls):
+        return [
+            (cls.HIKVISION, 'Hikvision'),
+        ]

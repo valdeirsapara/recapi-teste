@@ -12,7 +12,12 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 import json
+import os
 from collections import OrderedDict
+from dotenv import load_dotenv, find_dotenv
+
+load_dotenv(find_dotenv())
+
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -45,8 +50,8 @@ INSTALLED_APPS = [
 INSTALLED_APPS += [
     'drf_yasg',
     'rest_framework',
-    'constance',
-    'constance.backends.database',
+    # 'constance',
+    # 'constance.backends.database',
 ]
 
 # local apps
@@ -194,3 +199,8 @@ for section in JSON_CONFIGS:
         'fields': tuple(fieldset_fields),
         'collapse': False
     }
+
+
+HIKVISION_BASE_URL = os.getenv('HIKVISION_BASE_URL', 'https://api.hik-partner.com')
+HIKVISION_APP_KEY = os.getenv('HIKVISION_APP_KEY')
+HIKVISION_SECRET_KEY = os.getenv('HIKVISION_SECRET_KEY')

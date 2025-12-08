@@ -84,3 +84,52 @@ class CameraView(ModelViewSet):
                 {'error': f'Erro ao buscar na API Hikvision: {str(e)}'}, 
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            required=['serial', 'cliente_id', 'validade_code'],
+            properties={
+                'serial': openapi.Schema(type=openapi.TYPE_STRING),
+                'cliente_id': openapi.Schema(type=openapi.TYPE_INTEGER),
+                'validade_code': openapi.Schema(type=openapi.TYPE_STRING),
+                'extended_info': openapi.Schema(type=openapi.TYPE_STRING),
+            },
+        ),
+        responses={
+            201: CameraSerializer(),
+            400: "Erro ao criar a câmera",
+            500: "Erro ao buscar na API Hikvision"
+        },
+        tags=['camera'],
+    )
+    def create(self, request, *args, **kwargs):
+        serial = request.data.get('serial')
+        cliente_id = request.data.get('cliente_id')
+        validade_code = request.data.get('validade_code')
+        extended_info = request.data.get('extended_info')
+
+        try:
+            cliente = Cliente.objects.get(id=cliente_id)
+        except Cliente.DoesNotExist:
+            return Response(
+                {'error': f'Cliente {cliente_id} não encontrado'}, 
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        try:
+            response = DevicesService().add(
+                device_serial=serial,
+                site_id=cliente.uuid,
+                validade_code=validade_code,
+                extended_info=extended_info,
+            )
+
+            return Response(response, status=status.HTTP_201_CREATED)
+
+        except Exception as e:
+            return Response(
+                {'error': f'Erro ao criar a câmera: {str(e)}'}, 
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

@@ -112,7 +112,7 @@ class ClienteView(ModelViewSet):
                 cliente.save()
 
             get_localidade = self.service.search(search=serializer.validated_data['nome'])
-            cliente.uuid = get_localidade.json()['data']['rows'][0]['id']
+            cliente.uuid = get_localidade['data']['rows'][0]['id']
             cliente.save()
 
             return Response(ClienteSerializer(cliente).data, status=status.HTTP_201_CREATED)

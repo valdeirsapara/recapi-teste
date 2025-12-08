@@ -26,3 +26,19 @@ class DevicesService:
 
         response = self.api.fetch(url, 'POST', payload)
         return response
+
+    def add(self, device_serial: str, site_id: str, validade_code, extended_info:str = None):
+        url = f"{self.base_url}/add"
+
+        payload = {
+            'deviceList':[
+                {
+                    'deviceSerial': device_serial,
+                    'validadeCode': validade_code,
+                    'extendedInfo': extended_info,
+                }
+            ],
+            'siteId': site_id,
+        }
+        response = self.api.fetch(url, 'POST', payload)
+        return response

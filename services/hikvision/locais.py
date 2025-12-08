@@ -22,8 +22,7 @@ class LocalidadesService:
         if search:
             payload["search"] = search
 
-        response = requests.post(url, headers=self.api.headers, json=payload)
-        response.raise_for_status()
+        response = self.api.fetch(url, 'POST', payload)
         return response
 
     def add(self,
@@ -46,8 +45,7 @@ class LocalidadesService:
             "timeSync": timeSync,
             "sharedInfo_shareType": sharedInfo_shareType
         }
-        response = requests.post(self.base_url + "/add", headers=self.api.headers, json=payload)
-        response.raise_for_status()
+        response = self.api.fetch(self.base_url + "/add", 'POST', payload)
         return response
 
     def update(
@@ -69,16 +67,10 @@ class LocalidadesService:
             "siteStreet": siteStreet,
             "location": location
         }
-        response = requests.post(
-            url,
-            headers=self.api.headers,
-            json=payload
-        )
-        response.raise_for_status()
+        response = self.api.fetch(url, 'POST', payload)
         return response
 
     def delete(self, id: str):
         url = f"{self.base_url}/{id}/delete"
-        response = requests.post(url, headers=self.api.headers)
-        response.raise_for_status()
+        response = self.api.fetch(url, 'POST')
         return response

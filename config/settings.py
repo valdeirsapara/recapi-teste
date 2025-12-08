@@ -50,6 +50,7 @@ INSTALLED_APPS = [
 INSTALLED_APPS += [
     'drf_yasg',
     'rest_framework',
+    # 'coreapi'
     # 'constance',
     # 'constance.backends.database',
 ]
@@ -58,6 +59,7 @@ INSTALLED_APPS += [
 INSTALLED_APPS += [
     'contrib',
     'clientes',
+    'cameras'
 ]
 
 MIDDLEWARE = [
@@ -148,6 +150,10 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 REST_FRAMEWORK = {
     # Use Django's standard `django.contrib.auth` permissions,
     # or allow read-only access for unauthenticated users.
+    'DEFAULT_SCHEMA_CLASS': 'rest_framework.schemas.openapi.AutoSchema',
+    'DEFAULT_FILTER_BACKENDS': [
+        'django_filters.rest_framework.DjangoFilterBackend',
+    ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated'
     ]

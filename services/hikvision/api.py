@@ -39,4 +39,4 @@ class HikvisionService:
         if response.status_code == HTTPStatus.OK:
             return response.json()
         else:
-            raise Exception(response.json()['message'])
+            raise Exception(response.json())

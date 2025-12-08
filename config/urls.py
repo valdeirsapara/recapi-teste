@@ -31,6 +31,7 @@ schema_view = get_schema_view(
 urlpatterns = [
     path('contrib/', include('contrib.urls')),
     path('cliente/', include('clientes.urls')),
+    path('camera/', include('cameras.urls')),
 ]
 
 

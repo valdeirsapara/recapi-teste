@@ -45,7 +45,7 @@ class ClienteView(ModelViewSet):
 
         try:
             response_api = self.service.search(search=search)
-            api_data = response_api.json()
+            api_data = response_api
             
             # Verifica se encontrou resultados na API
             if api_data.get('data', {}).get('rows'):

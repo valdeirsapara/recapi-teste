@@ -58,24 +58,16 @@ class CameraView(ModelViewSet):
             device = DevicesService().list(
                 device_serial=serial,
             )['data']['rows'][0]
-
-            camera = Camera.objects.create(
+            
+            cliente = Cliente.objects.get(uuid=device['siteID'])
+            camera, created = Camera.objects.get_or_create(
                 uuid=device['id'],
-                nome=device['deviceName'],
+                cliente=cliente,
                 serial=device['deviceSerial'],
+                nome=device['deviceName'],
                 modelo=device['deviceType'],
                 status=device['deviceOnlineStatus'] == 1,
-                custom_fields={
-                    "deviceCategory": device['deviceCategory'],
-                    "isSubscribed": device['isSubscribed'],
-                    "deviceSubCategory": device['deviceSubCategory'],
-                    "deviceShareFlag": device['deviceShareFlag'],
-                    "deviceVersion": device['deviceVersion'],
-                },
             )
-
-            cliente = Cliente.objects.get(uuid=device['siteId'])
-            camera.cliente = cliente
             camera.save()
 
             return Response(CameraSerializer(camera).data)

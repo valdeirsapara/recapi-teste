@@ -42,3 +42,11 @@ class DevicesService:
         }
         response = self.api.fetch(url, 'POST', payload)
         return response
+
+    def get_channels(self, device_serial: str):
+        url = f"{self.base_url}/list"
+        payload = {
+            "deviceSerial": device_serial,
+        }
+        response = self.api.fetch(url, 'POST', payload)
+        return response

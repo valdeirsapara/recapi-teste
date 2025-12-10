@@ -44,7 +44,7 @@ class DevicesService:
         return response
 
     def get_channels(self, device_serial: str):
-        url = f"{self.base_url}/list"
+        url = f"{self.base_url}/camera/list"
         payload = {
             "deviceSerial": device_serial,
         }

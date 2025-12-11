@@ -51,31 +51,20 @@ def start_hls_conversion(device_serial, channel, verification_code):
     
     # Arquivos de saída
     hls_playlist = os.path.join(stream_dir, 'stream.m3u8')
-    ps_file = os.path.join(settings.MEDIA_ROOT, f'camera_{device_serial}.ps')  # Arquivo PS bruto
     
     # Contadores globais para este stream
     frame_count = [0]  # Usando lista para modificar dentro do callback
     total_bytes = [0]
     ffmpeg_process = [None]
-    ps_file_handle = [None]  # Handle do arquivo PS
     
     def on_stream_data(handle, dtype, subtype, data, length):
         """
         Callback chamado quando dados do stream são recebidos
-        IGUAL ao exemplo.py: salva em arquivo PS E envia para FFmpeg
+        Envia dados diretamente para FFmpeg converter em HLS (sem salvar arquivo PS)
         """
         if dtype == 0:  # Dados de stream
             if subtype == 1:  # Cabeçalho do stream (NET_DVR_SYSHEAD)
                 print(f"📡 Cabeçalho recebido ({length} bytes) - Stream {stream_id}")
-                
-                # Abrir arquivo PS para salvar o stream bruto (como no exemplo.py)
-                if not ps_file_handle[0]:
-                    ps_file_handle[0] = open(ps_file, 'wb')
-                    print(f"📝 Salvando stream bruto em: {ps_file}")
-                
-                # Salvar cabeçalho no arquivo PS
-                ps_file_handle[0].write(data)
-                ps_file_handle[0].flush()
                 
                 # Iniciar FFmpeg agora que temos o cabeçalho
                 if not ffmpeg_process[0]:
@@ -138,13 +127,6 @@ def start_hls_conversion(device_serial, channel, verification_code):
                         print(f"⚠️ Erro ao enviar cabeçalho para FFmpeg: {e}")
             
             elif subtype == 2:  # Dados do stream (NET_DVR_STREAMDATA)
-                # Salvar dados no arquivo PS (como no exemplo.py)
-                if ps_file_handle[0]:
-                    ps_file_handle[0].write(data)
-                    # Flush a cada 100 frames para não perder dados
-                    if frame_count[0] % 100 == 0:
-                        ps_file_handle[0].flush()
-                
                 # Enviar dados para FFmpeg
                 if ffmpeg_process[0] and ffmpeg_process[0].stdin:
                     try:
@@ -159,8 +141,7 @@ def start_hls_conversion(device_serial, channel, verification_code):
                 # Mostrar progresso a cada 100 frames
                 if frame_count[0] % 100 == 0:
                     mb = total_bytes[0] / 1024 / 1024
-                    ps_size_mb = os.path.getsize(ps_file) / 1024 / 1024 if os.path.exists(ps_file) else 0
-                    print(f"📹 Stream {stream_id} - Frames: {frame_count[0]} | Total: {mb:.2f} MB | Arquivo PS: {ps_size_mb:.2f} MB")
+                    print(f"📹 Stream {stream_id} - Frames: {frame_count[0]} | Total: {mb:.2f} MB")
         
         elif dtype == 1:  # INS_PLAY_RECONNECT
             print(f"🔄 Reconectando ao stream {stream_id}...")
@@ -250,16 +231,6 @@ def start_hls_conversion(device_serial, channel, verification_code):
             traceback.print_exc()
         
         finally:
-            # Cleanup: fechar arquivo PS
-            if ps_file_handle[0]:
-                try:
-                    print(f"🛑 Fechando arquivo PS do stream {stream_id}...")
-                    ps_file_handle[0].close()
-                    ps_size_mb = os.path.getsize(ps_file) / 1024 / 1024 if os.path.exists(ps_file) else 0
-                    print(f"✅ Arquivo PS salvo: {ps_file} ({ps_size_mb:.2f} MB)")
-                except Exception as e:
-                    print(f"⚠️ Erro ao fechar arquivo PS: {e}")
-            
             # Cleanup: fechar FFmpeg
             if ffmpeg_process[0]:
                 try:
@@ -298,7 +269,6 @@ def start_hls_conversion(device_serial, channel, verification_code):
         "status": "started",
         "stream_id": stream_id,
         "hls_url": f"/stream/hls/{stream_id}/stream.m3u8",
-        "stream_dir": stream_dir,
-        "ps_file": ps_file
+        "stream_dir": stream_dir
     }
 

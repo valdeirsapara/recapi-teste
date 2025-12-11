@@ -10,7 +10,7 @@ class CameraAdmin(AbstractAdmin):
     list_display = ('nome', 'serial', 'modelo', 'status')
     search_fields = ('nome', 'serial', 'modelo')
     list_filter = ('status',)
-    fields = ('nome', 'serial', 'modelo', 'status', 'custom_fields')
+    fields = ('nome', 'serial', 'modelo', 'status', 'custom_fields', 'verification_code')
     readonly_fields = ('uuid', 'cliente', 'serial', 'modelo', 'status', 'custom_fields')
     list_editable = ('status',)
     list_display_links = ('nome', 'serial', 'modelo')

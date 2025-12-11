@@ -215,3 +215,15 @@ for section in JSON_CONFIGS:
 HIKVISION_BASE_URL = os.getenv('HIKVISION_BASE_URL', 'https://api.hik-partner.com')
 HIKVISION_APP_KEY = os.getenv('HIKVISION_APP_KEY')
 HIKVISION_SECRET_KEY = os.getenv('HIKVISION_SECRET_KEY')
+
+# ========== HPNetSDK Configuration ==========
+# Configurações para streaming HLS usando HPNetSDK
+HPNETSDK_CONFIG = {
+    # Caminho para a biblioteca libHPNetSDK.so
+    'LIB_PATH': os.path.join(
+        BASE_DIR,
+        'HPNetSDK_Linux_V1.3.0.3Build20230710',
+        'lib',
+        'libHPNetSDK.so'
+    )
+}

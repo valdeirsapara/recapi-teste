@@ -32,6 +32,7 @@ urlpatterns = [
     path('contrib/', include('contrib.urls')),
     path('cliente/', include('clientes.urls')),
     path('camera/', include('cameras.urls')),
+    path('stream/', include('straming.urls')),
 ]
 
 

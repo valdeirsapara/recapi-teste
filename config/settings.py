@@ -48,6 +48,7 @@ INSTALLED_APPS = [
 
 # django Third Party Apps
 INSTALLED_APPS += [
+    'corsheaders',  # CORS para permitir requisições do navegador
     'drf_yasg',
     'rest_framework',
     # 'coreapi'
@@ -59,11 +60,13 @@ INSTALLED_APPS += [
 INSTALLED_APPS += [
     'contrib',
     'clientes',
-    'cameras'
+    'cameras',
+    'straming',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'corsheaders.middleware.CorsMiddleware',  # CORS middleware (deve vir ANTES do CommonMiddleware)
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -216,14 +219,42 @@ HIKVISION_BASE_URL = os.getenv('HIKVISION_BASE_URL', 'https://api.hik-partner.co
 HIKVISION_APP_KEY = os.getenv('HIKVISION_APP_KEY')
 HIKVISION_SECRET_KEY = os.getenv('HIKVISION_SECRET_KEY')
 
+
+HPNETSDK_DIR = os.getenv('HPNETSDK_DIR', 'HPNetSDK_Linux_V1.3.0.3Build20230710')
 # ========== HPNetSDK Configuration ==========
 # Configurações para streaming HLS usando HPNetSDK
 HPNETSDK_CONFIG = {
     # Caminho para a biblioteca libHPNetSDK.so
     'LIB_PATH': os.path.join(
         BASE_DIR,
-        'HPNetSDK_Linux_V1.3.0.3Build20230710',
+        HPNETSDK_DIR,
         'lib',
         'libHPNetSDK.so'
     )
 }
+
+
+# ========== CORS Configuration ==========
+# Permitir requisições de qualquer origem (necessário para HLS no navegador)
+CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_METHODS = [
+    'DELETE',
+    'GET',
+    'OPTIONS',
+    'PATCH',
+    'POST',
+    'PUT',
+]
+CORS_ALLOW_HEADERS = [
+    'accept',
+    'accept-encoding',
+    'authorization',
+    'content-type',
+    'dnt',
+    'origin',
+    'user-agent',
+    'x-csrftoken',
+    'x-requested-with',
+    'range',  # Importante para HLS
+]

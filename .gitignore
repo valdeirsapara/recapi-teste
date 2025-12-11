@@ -5,6 +5,9 @@ ENV/
 venv/
 env/
 
+media/
+logs/
+
 *.pyc
 
 *.sqlite3

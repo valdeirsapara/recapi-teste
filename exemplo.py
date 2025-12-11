@@ -14,11 +14,11 @@ from services.hpnetsdk_complete import HPNetClient, HPNetSDKError
 # ==============================================================================
 
 # Credenciais (ou configure via variáveis de ambiente)
-ACCESS_KEY = "GwXKRRHCth"
-SECRET_KEY = "ktc3T3HFZx"
+ACCESS_KEY = ""
+SECRET_KEY = ""
 
 # Dados da câmera
-DEVICE_SERIAL = "GC6830377"  # Serial da sua câmera
+DEVICE_SERIAL = "GC8628760"  # Serial da sua câmera
 CHANNEL = 1                   # Canal (geralmente 1)
 VERIFICATION_CODE = "123456789"  # Código de verificação da câmera
 

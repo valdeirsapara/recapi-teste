@@ -76,14 +76,14 @@ def start_hls_conversion(device_serial, channel, verification_code):
                         'ffmpeg',
                         '-y',  # Sobrescrever arquivo se existir
                         '-fflags', '+genpts',  # Gerar timestamps se não existirem
-                        '-thread_queue_size', '1024',  # Buffer maior para entrada
+                        '-thread_queue_size', '2048',  # Buffer maior para entrada
                         '-i', 'pipe:0',   # Entrada: stdin (detecta formato automaticamente)
                         '-c:v', 'copy',   # Copiar vídeo sem recodificar
                         '-an',            # Sem áudio (muitas câmeras não têm áudio)
                         '-f', 'hls',      # Formato de saída: HLS
                         '-hls_time', '2', # Duração de cada segmento (2 segundos)
                         '-hls_list_size', '10',  # Manter últimos 10 segmentos
-                        '-hls_flags', 'delete_segments+append_list',  # Deletar segmentos antigos
+                        '-hls_flags', 'delete_segments+independent_segments+program_date_time',  # Deletar segmentos antigos
                         '-hls_segment_filename', os.path.join(stream_dir, 'segment_%03d.ts'),
                         '-loglevel', 'info',  # Mostrar informações importantes
                         '-start_number', '0',  # Começar numeração em 0

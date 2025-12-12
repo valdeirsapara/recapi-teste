@@ -1,0 +1,23 @@
+services:
+  python:
+    build:
+      context: .
+      dockerfile: docker/python/Dockerfile
+    image: github.com/valdeirsapara/python:latest
+
+  web:
+    build:
+      context: . 
+      dockerfile: docker/web/Dockerfile
+    image: github.com/valdeirsapara/web:latest
+    volumes:
+     - ./media/:/app/src/media/
+     - ./log:/app/src/log
+    ports:
+      - 8000:8000
+    depends_on:
+      - python
+    env_file:
+      - ./.env
+
+    

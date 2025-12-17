@@ -1,4 +1,21 @@
 services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: meu_db
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+  
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./data/redis:/data
+
+    
   python:
     build:
       context: .
@@ -12,7 +29,7 @@ services:
     image: github.com/valdeirsapara/web:latest
     volumes:
      - ./media/:/app/src/media/
-     - ./log:/app/src/log
+     - ./logs:/app/src/logs
     ports:
       - 8000:8000
     depends_on:
@@ -20,4 +37,52 @@ services:
     env_file:
       - ./.env
 
-    
+  worker:
+    build: 
+      context: .
+      dockerfile: docker/web/Dockerfile
+    working_dir: /app/src
+    command: celery -A config worker --loglevel=info
+    volumes:
+      - .:/app/src
+    depends_on:
+      - python
+      - db
+      - redis
+    env_file:
+      - ./.env
+
+  worker-streaming:
+    build: 
+      context: .
+      dockerfile: docker/web/Dockerfile
+    working_dir: /app/src
+    command: celery -A config worker --loglevel=info -Q streaming --concurrency=4
+    volumes:
+      - .:/app/src
+      - ./media/:/app/src/media/
+    depends_on:
+      - python
+      - db
+      - redis
+    env_file:
+      - ./.env
+
+  beat:
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile
+    working_dir: /app/src
+    command: celery -A config beat --loglevel=info
+    volumes:
+      - .:/app/src
+    depends_on:
+      - python
+      - db
+      - redis
+    env_file:
+      - ./.env
+  
+
+volumes:
+  postgres_data:

@@ -54,13 +54,13 @@ class ClienteView(ModelViewSet):
                 
                 # Cadastra cada cliente encontrado na API
                 for row in rows:
-                    # Verifica se já existe pelo uuid antes de criar
-                    cliente_existente = Cliente.objects.filter(uuid=row.get('id')).first()
+                    # Verifica se já existe pelo slug antes de criar
+                    cliente_existente = Cliente.objects.filter(slug=row.get('id')).first()
                     
                     if not cliente_existente:
                         cliente = Cliente.objects.create(
                             nome=row.get('siteName'),
-                            uuid=row.get('id'),
+                            slug=row.get('id'),
                             service_provider='hikvision',
                             custom_fields={
                                 'timeZone': row.get('timeZone'),
@@ -112,7 +112,7 @@ class ClienteView(ModelViewSet):
                 cliente.save()
 
             get_localidade = self.service.search(search=serializer.validated_data['nome'])
-            cliente.uuid = get_localidade['data']['rows'][0]['id']
+            cliente.slug = get_localidade['data']['rows'][0]['id']
             cliente.save()
 
             return Response(ClienteSerializer(cliente).data, status=status.HTTP_201_CREATED)
@@ -135,13 +135,13 @@ class ClienteView(ModelViewSet):
         serializer = self.get_serializer(instance, data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
         
-        # Se o cliente tem UUID, atualiza na API Hikvision primeiro
-        if instance.uuid:
+        # Se o cliente tem slug, atualiza na API Hikvision primeiro
+        if instance.slug:
             try:
                 custom_fields = serializer.validated_data.get('custom_fields', instance.custom_fields or {})
                 
                 self.service.update(
-                    id=instance.uuid,
+                    id=instance.slug,
                     name=serializer.validated_data.get('nome', instance.nome),
                     timeZone=custom_fields.get('timeZone'),
                     siteCity=custom_fields.get('siteCity'),
@@ -174,10 +174,10 @@ class ClienteView(ModelViewSet):
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
         
-        # Se o cliente tem UUID, deleta na API Hikvision primeiro
-        if instance.uuid:
+        # Se o cliente tem slug, deleta na API Hikvision primeiro
+        if instance.slug:
             try:
-                self.service.delete(id=instance.uuid)
+                self.service.delete(id=instance.slug)
             except Exception as e:
                 return Response(
                     {'error': f'Erro ao deletar na API Hikvision: {str(e)}'}, 

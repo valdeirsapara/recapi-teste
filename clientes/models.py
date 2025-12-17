@@ -8,7 +8,7 @@ class Cliente(AuditoriaMixin):
         verbose_name = 'Cliente'
         verbose_name_plural = 'Clientes'
 
-    uuid = models.CharField(max_length=36, null=True, blank=True)
+    slug = models.CharField(max_length=36, null=True, blank=True, verbose_name='Slug')
     service_provider = models.CharField(max_length=255, choices=ServiceProvider.get_choices(), default=ServiceProvider.HIKVISION)
     nome = models.CharField(max_length=255)
 

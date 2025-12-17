@@ -18,6 +18,13 @@ def start_hls_conversion(device_serial, channel, verification_code):
     """
     stream_id = f"{device_serial}_{channel}"
     
+    # Validar verification_code
+    if not verification_code or not verification_code.strip():
+        return {
+            "status": "error",
+            "message": "Código de verificação não informado. Configure o verification_code da câmera no Django Admin."
+        }
+    
     if stream_id in active_streams:
         return {"status": "already_running", "stream_id": stream_id}
     
@@ -56,6 +63,7 @@ def start_hls_conversion(device_serial, channel, verification_code):
     frame_count = [0]  # Usando lista para modificar dentro do callback
     total_bytes = [0]
     ffmpeg_process = [None]
+    stream_error = [None]  # Armazenar erro do streaming para retornar à task
     
     def on_stream_data(handle, dtype, subtype, data, length):
         """
@@ -216,19 +224,45 @@ def start_hls_conversion(device_serial, channel, verification_code):
                     print(f"❌ FFmpeg terminou inesperadamente! Exit code: {ffmpeg_process[0].returncode}")
         
         except HPNetSDKError as e:
+            error_message = str(e)
             print(f"❌ Erro do SDK: {e}")
             print(f"   Código: {e.code}")
+            
+            # Mensagens específicas para cada tipo de erro
             if e.code == 401:
+                error_message = "Autenticação falhou - verifique AK/SK ou código de verificação"
                 print("   💡 Verifique suas credenciais (AK/SK) e código de verificação")
+            elif e.code == 200006:
+                error_message = f"Chave de criptografia de vídeo incorreta (código 200006). O código de verificação '{verification_code}' está incorreto para a câmera {device_serial}. Verifique o código de verificação no Django Admin."
+                print(f"   💡 Código de verificação incorreto: '{verification_code}'")
+                print(f"   💡 Verifique o verification_code da câmera {device_serial} no Django Admin")
             elif e.code == 801:
+                error_message = "Câmera está offline ou inacessível"
                 print("   💡 Câmera está offline ou inacessível")
             elif e.code == 410:
+                error_message = "Limite de streams simultâneos atingido"
                 print("   💡 Limite de streams simultâneos atingido")
+            
+            # Armazenar erro para retornar à task
+            stream_error[0] = {
+                "status": "error",
+                "message": error_message,
+                "error_code": e.code,
+                "device_serial": device_serial
+            }
         
         except Exception as e:
-            print(f"❌ Erro inesperado no streaming: {e}")
+            error_message = f"Erro inesperado no streaming: {e}"
+            print(f"❌ {error_message}")
             import traceback
             traceback.print_exc()
+            
+            # Armazenar erro para retornar à task
+            stream_error[0] = {
+                "status": "error",
+                "message": error_message,
+                "device_serial": device_serial
+            }
         
         finally:
             # Cleanup: fechar FFmpeg
@@ -262,13 +296,83 @@ def start_hls_conversion(device_serial, channel, verification_code):
     thread = threading.Thread(target=run_stream, daemon=True)
     thread.start()
     
-    # Aguardar um pouco para FFmpeg iniciar
-    time.sleep(0.5)
+    # Aguardar um pouco para verificar se houve erro inicial
+    time.sleep(2)
     
-    return {
-        "status": "started",
-        "stream_id": stream_id,
-        "hls_url": f"/stream/hls/{stream_id}/stream.m3u8",
-        "stream_dir": stream_dir
-    }
+    # Verificar se houve erro durante a inicialização
+    if stream_error[0]:
+        return stream_error[0]
+    
+    # Verificar se o stream foi iniciado com sucesso
+    if stream_id in active_streams:
+        return {
+            "status": "started",
+            "stream_id": stream_id,
+            "hls_url": f"/stream/hls/{stream_id}/stream.m3u8",
+            "stream_dir": stream_dir
+        }
+    else:
+        # Se não está nos ativos e não há erro, pode ter falhado silenciosamente
+        # Aguardar mais um pouco e verificar novamente
+        time.sleep(1)
+        if stream_error[0]:
+            return stream_error[0]
+        elif stream_id in active_streams:
+            return {
+                "status": "started",
+                "stream_id": stream_id,
+                "hls_url": f"/stream/hls/{stream_id}/stream.m3u8",
+                "stream_dir": stream_dir
+            }
+        else:
+            return {
+                "status": "error",
+                "message": f"Falha ao iniciar streaming. Verifique os logs para mais detalhes."
+            }
+
+
+def stop_stream_by_id(stream_id):
+    """
+    Para um streaming específico pelo stream_id.
+    Usado pelas tasks do Celery.
+    """
+    if stream_id not in active_streams:
+        return {"status": "not_found", "stream_id": stream_id}
+    
+    stream_info = active_streams[stream_id]
+    
+    try:
+        print(f"🛑 Parando stream {stream_id}...")
+        
+        # Parar preview
+        if stream_info.get('client') and stream_info.get('handle'):
+            try:
+                stream_info['client'].stop_preview(stream_info['handle'])
+                stream_info['client'].cleanup()
+            except Exception as e:
+                print(f"⚠️ Erro ao parar preview: {e}")
+        
+        # Parar FFmpeg
+        if stream_info.get('ffmpeg'):
+            try:
+                stream_info['ffmpeg'].stdin.close()
+                stream_info['ffmpeg'].terminate()
+                stream_info['ffmpeg'].wait(timeout=2)
+            except:
+                try:
+                    stream_info['ffmpeg'].kill()
+                except:
+                    pass
+        
+        # Remover da lista de ativos
+        del active_streams[stream_id]
+        
+        return {"status": "stopped", "stream_id": stream_id}
+        
+    except Exception as e:
+        print(f"❌ Erro ao parar stream: {e}")
+        # Tentar remover mesmo em caso de erro
+        if stream_id in active_streams:
+            del active_streams[stream_id]
+        return {"status": "error", "error": str(e)}
 

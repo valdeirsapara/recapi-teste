@@ -6,7 +6,7 @@ class CameraFilter(filters.FilterSet):
     nome = filters.CharFilter(field_name="nome", lookup_expr='icontains')
     modelo = filters.CharFilter(field_name="modelo", lookup_expr='icontains')
     status = filters.BooleanFilter(field_name="status")
-    cliente = filters.CharFilter(field_name="cliente__uuid", lookup_expr='exact')
+    cliente = filters.CharFilter(field_name="cliente__slug", lookup_expr='exact')
 
     class Meta:
         model = Camera

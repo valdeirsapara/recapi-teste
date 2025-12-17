@@ -83,18 +83,22 @@ def start_stream(request):
     method='get',
     responses={
         200: openapi.Response(
-            description='Lista de streams ativos',
+            description='Lista de streams rodando',
             examples={
                 'application/json': {
-                    'active_streams': 2,
+                    'total_streams': 2,
                     'streams': [
                         {
                             'stream_id': 'GC6830377_1',
+                            'camera_id': 1,
+                            'camera_nome': 'Câmera Principal',
+                            'camera_serial': 'GC6830377',
                             'hls_url': '/stream/hls/GC6830377_1/stream.m3u8',
                             'hls_file_exists': True,
-                            'uptime_seconds': 120,
-                            'frames': 1500,
-                            'size_mb': 15.5
+                            'status': 'rodando',
+                            'iniciado_em': '2025-01-15T10:00:00',
+                            'ultima_verificacao': '2025-01-15T10:30:00',
+                            'process_id': 12345
                         }
                     ]
                 }
@@ -105,26 +109,66 @@ def start_stream(request):
 @api_view(['GET'])
 def list_streams(request):
     """
-    Lista os streams HLS ativos
+    Lista os streams HLS que estão rodando
     
-    Retorna informações sobre todos os streams em execução.
+    Retorna informações sobre todos os streams em execução,
+    buscando do banco de dados através do modelo StreamStatus.
     """
+    from .models import StreamStatus
+    from django.utils import timezone
+    
+    # Buscar apenas streamings com status "rodando"
+    stream_statuses = StreamStatus.objects.filter(
+        status=StreamStatus.StatusChoices.RODANDO,
+        stream_id__isnull=False
+    ).select_related('camera')
+    
     streams_info = []
     
-    for stream_id, info in active_streams.items():
-        uptime = int(time.time() - info.get('start_time', time.time()))
+    for stream_status in stream_statuses:
+        stream_id = stream_status.stream_id
+        hls_file = os.path.join(
+            settings.MEDIA_ROOT,
+            'hls_streams',
+            stream_id,
+            'stream.m3u8'
+        )
         
-        streams_info.append({
+        # Calcular uptime se tiver data de início
+        uptime_seconds = None
+        if stream_status.iniciado_em:
+            uptime_seconds = int((timezone.now() - stream_status.iniciado_em).total_seconds())
+        
+        stream_info = {
             'stream_id': stream_id,
+            'camera_id': stream_status.camera.id,
+            'camera_nome': stream_status.camera.nome,
+            'camera_serial': stream_status.camera.serial,
             'hls_url': f'/stream/hls/{stream_id}/stream.m3u8',
-            'hls_file_exists': os.path.exists(info['hls_file']),
-            'uptime_seconds': uptime,
-            'frames': info['frame_count'][0],
-            'size_mb': round(info['total_bytes'][0] / 1024 / 1024, 2)
-        })
+            'hls_file_exists': os.path.exists(hls_file),
+            'status': stream_status.status,
+            'iniciado_em': stream_status.iniciado_em.isoformat() if stream_status.iniciado_em else None,
+            'ultima_verificacao': stream_status.ultima_verificacao.isoformat() if stream_status.ultima_verificacao else None,
+        }
+        
+        if stream_status.process_id:
+            stream_info['process_id'] = stream_status.process_id
+        
+        if uptime_seconds is not None:
+            stream_info['uptime_seconds'] = uptime_seconds
+        
+        # Tentar obter informações adicionais do active_streams se disponível
+        if stream_id in active_streams:
+            info = active_streams[stream_id]
+            if 'frame_count' in info and info['frame_count']:
+                stream_info['frames'] = info['frame_count'][0]
+            if 'total_bytes' in info and info['total_bytes']:
+                stream_info['size_mb'] = round(info['total_bytes'][0] / 1024 / 1024, 2)
+        
+        streams_info.append(stream_info)
     
     return Response({
-        'active_streams': len(active_streams),
+        'total_streams': len(streams_info),
         'streams': streams_info
     })
 

@@ -10,7 +10,7 @@ class Camera(AuditoriaMixin):
         verbose_name = 'Camera'
         verbose_name_plural = 'Cameras'
 
-    uuid = models.CharField(max_length=255, null=True, blank=True)
+    slug = models.CharField(max_length=255, null=True, blank=True, verbose_name='Slug')
     cliente = models.ForeignKey("clientes.Cliente", on_delete=models.CASCADE, related_name='cameras')
     serial = models.CharField(max_length=255)
     nome = models.CharField(max_length=255)

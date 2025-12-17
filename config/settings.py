@@ -15,6 +15,7 @@ import json
 import os
 from collections import OrderedDict
 from dotenv import load_dotenv, find_dotenv
+from dj_database_url import parse as db_url
 
 load_dotenv(find_dotenv())
 
@@ -49,6 +50,7 @@ INSTALLED_APPS = [
 # django Third Party Apps
 INSTALLED_APPS += [
     'corsheaders',  # CORS para permitir requisições do navegador
+    'django_celery_beat',  # Gerenciamento de tasks periódicas
     'drf_yasg',
     'rest_framework',
     'rest_framework.authtoken',
@@ -100,10 +102,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
+    'default': db_url(os.getenv('DATABASE_URL'))
 }
 
 
@@ -278,4 +277,26 @@ CORS_ALLOW_HEADERS = [
     'range',  # Importante para HLS
 ]
 
-CSRF_TRUSTED_ORIGINS = ['http://localhost:8000']                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        
+CSRF_TRUSTED_ORIGINS = ['http://localhost:8000']
+
+CELERY_BROKER_URL = 'redis://redis:6379/0'
+CELERY_RESULT_BACKEND = 'redis://redis:6379/0'
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = 'America/Sao_Paulo'
+
+# Configurar django-celery-beat para gerenciar tasks periódicas via banco de dados
+CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'
+
+# Roteamento de tasks para filas específicas
+CELERY_TASK_ROUTES = {
+    # Tasks de streaming vão para fila 'streaming' (processadas pelo worker dedicado)
+    'straming.*': {'queue': 'streaming'},
+    # Outras tasks vão para fila padrão
+}
+
+# Configuração de filas
+CELERY_TASK_DEFAULT_QUEUE = 'default'
+CELERY_TASK_DEFAULT_EXCHANGE = 'default'
+CELERY_TASK_DEFAULT_ROUTING_KEY = 'default'

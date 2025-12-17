@@ -16,9 +16,9 @@ def hikvision_sync_cameras(request, site_id: str = None, device_serial: str = No
     if devices['data']['rows']:
         for device in devices['data']['rows']:
             
-            cliente = Cliente.objects.get(uuid=device['siteID'])
+            cliente = Cliente.objects.get(slug=device['siteID'])
             camera, created = Camera.objects.get_or_create(
-                uuid=device['id'],
+                slug=device['id'],
                 cliente = cliente,
                 serial = device['deviceSerial'],
                 nome = device['deviceName'],

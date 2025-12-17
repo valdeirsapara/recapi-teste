@@ -76,16 +76,16 @@ class CameraView(ModelViewSet):
             )
 
         try:
-            print("O uuid do cliente",cliente.uuid)
+            print("O slug do cliente",cliente.slug)
             response = DevicesService().add(
                 device_serial=serial,
-                site_id=cliente.uuid,
+                site_id=cliente.slug,
                 validade_code=validade_code,
                 extended_info=extended_info,
             )
             if response.get("errorCode") == "0":
                 camera, _ = Camera.objects.get_or_create(
-                    uuid=response.get("data").get("addSuccessList")[0].get("deviceId"),
+                    slug=response.get("data").get("addSuccessList")[0].get("deviceId"),
                     cliente=cliente,
                     serial=response.get("data").get("addSuccessList")[0].get("deviceSerial"),
                     nome=response.get("data").get("addSuccessList")[0].get("deviceName"),
@@ -121,7 +121,7 @@ class CameraView(ModelViewSet):
     def destroy(self, request, pk: int):
         try:
             camera = Camera.objects.get(id=pk)
-            response = DevicesService().delete(id=camera.uuid)
+            response = DevicesService().delete(id=camera.slug)
             print("response", response)
             if response.get("errorCode") == "0":
                 self.perform_destroy(camera)
@@ -169,9 +169,9 @@ class CameraDetailView(ViewSet):
                 device_serial=serial,
             )["data"]["rows"][0]
 
-            cliente = Cliente.objects.get(uuid=device["siteID"])
+            cliente = Cliente.objects.get(slug=device["siteID"])
             camera, created = Camera.objects.get_or_create(
-                uuid=device["id"],
+                slug=device["id"],
                 cliente=cliente,
                 serial=device["deviceSerial"],
                 nome=device["deviceName"],

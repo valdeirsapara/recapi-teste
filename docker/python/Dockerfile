@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y \
     python3-dev \
     gcc \
     musl-dev \
-    libreadline-dev \ 
+    libreadline-dev \
     ffmpeg \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*

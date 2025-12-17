@@ -7,7 +7,7 @@ router = DefaultRouter()
 router.register(r'', CameraView, basename='cameras')
 
 urlpatterns = [
-    path('<str:serial>', CameraDetailView.as_view({"post": "start_stream"}), name='camera'),
+    path('<str:serial>', CameraDetailView.as_view({"get": "get"}), name='camera'),
     path('<int:camera_id>/channels/', CameraChannelView.as_view({'get': 'list'}), name='camera-channels'),
 ]
 

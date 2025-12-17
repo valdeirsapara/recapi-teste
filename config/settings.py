@@ -51,6 +51,7 @@ INSTALLED_APPS += [
     'corsheaders',  # CORS para permitir requisições do navegador
     'drf_yasg',
     'rest_framework',
+    'rest_framework.authtoken',
     # 'coreapi'
     # 'constance',
     # 'constance.backends.database',
@@ -164,8 +165,26 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated'
-    ]
+    ],
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.TokenAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
+    ],
 }
+
+
+SWAGGER_SETTINGS = {
+    "SECURITY_DEFINITIONS": {
+        # "Basic": {"type": "basic"},
+        "TokenAuth": {
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header",
+            "description": 'Token-based authentication with required prefix "Token"',
+        },
+    }
+}
+
 
 LOGIN_URL = 'admin:login'
 

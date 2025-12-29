@@ -288,7 +288,7 @@ CORS_ALLOW_HEADERS = [
     'range',  # Importante para HLS
 ]
 
-CSRF_TRUSTED_ORIGINS = ['http://localhost:8000']
+CSRF_TRUSTED_ORIGINS = ['http://localhost:8000',"https://p2p.valdeirsapara.com.br"]
 
 CELERY_BROKER_URL = 'redis://redis/0'
 CELERY_RESULT_BACKEND = 'redis://redis/0'

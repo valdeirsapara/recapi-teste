@@ -17,8 +17,17 @@ from collections import OrderedDict
 from dotenv import load_dotenv, find_dotenv
 from dj_database_url import parse as db_url
 
+import sentry_sdk
+
+
 load_dotenv(find_dotenv())
 
+sentry_sdk.init(
+    dsn=os.getenv('SENTRY_DSN', ''),
+    # Add data like request headers and IP for users,
+    # see https://docs.sentry.io/platforms/python/data-management/data-collected/ for more info
+    send_default_pii=True,
+)
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -34,6 +43,8 @@ SECRET_KEY = 'django-insecure-o@x!bq28ljf$p6ml_s+p+ahz064clx^ddc=3ljniw55-u&(pxz
 DEBUG = True
 
 ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', '').split(',')
+
+
 
 
 # Application definition

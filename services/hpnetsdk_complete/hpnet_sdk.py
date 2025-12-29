@@ -82,10 +82,11 @@ ERROR_MESSAGES = {
     409: "Modo privacidade ativo na câmera",
     410: "Limite de streams simultâneos atingido",
     801: "Dispositivo offline ou inacessível",
-    200006: "Chave de criptografia de vídeo incorreta - verifique o código de verificação da câmera",
     1001: "Parâmetros inválidos",
     1002: "Recurso não disponível",
     1003: "Operação não suportada",
+    34000:"No permission for the account to access the device.",
+    200006: "Chave de criptografia de vídeo incorreta - verifique o código de verificação da câmera",
 }
 
 

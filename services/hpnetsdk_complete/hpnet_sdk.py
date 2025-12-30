@@ -78,6 +78,7 @@ class HPNetSDKError(Exception):
 # ============================================================================
 
 ERROR_MESSAGES = {
+    20: "Receiving timed out.",
     401: "Autenticação falhou - verifique AK/SK ou código de verificação",
     409: "Modo privacidade ativo na câmera",
     410: "Limite de streams simultâneos atingido",

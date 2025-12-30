@@ -70,6 +70,10 @@ def start_stream(request):
         if result.get('status') == 'error':
             return Response(result, status=500)
         
+        # Garantir que a URL do HLS use o host correto do request
+        if 'stream_id' in result:
+            result['hls_url'] = get_hls_url(result['stream_id'], request=request)
+        
         return Response(result)
     
     except Exception as e:
@@ -144,7 +148,7 @@ def list_streams(request):
             'camera_id': stream_status.camera.id,
             'camera_nome': stream_status.camera.nome,
             'camera_serial': stream_status.camera.serial,
-            'hls_url': get_hls_url(stream_id),
+            'hls_url': get_hls_url(stream_id, request=request),
             'hls_file_exists': os.path.exists(hls_file),
             'status': stream_status.status,
             'iniciado_em': stream_status.iniciado_em.isoformat() if stream_status.iniciado_em else None,
@@ -302,7 +306,7 @@ def convert_ps_to_hls(request):
                 files = os.listdir(stream_dir)
                 return Response({
                     "status": "success",
-                    "hls_url": get_hls_url(stream_id),
+                    "hls_url": get_hls_url(stream_id, request=request),
                     "files": files,
                     "stream_dir": stream_dir
                 })

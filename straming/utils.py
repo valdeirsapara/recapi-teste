@@ -11,19 +11,36 @@ os.makedirs(HLS_OUTPUT_DIR, exist_ok=True)
 active_streams = {}
 
 
-def get_hls_url(stream_id):
+def get_hls_url(stream_id, request=None):
     """
     Retorna a URL do arquivo HLS, usando nginx se disponível, ou Django como fallback.
     """
     if getattr(settings, 'USE_NGINX_HLS', True):
         nginx_url = getattr(settings, 'NGINX_HLS_URL', 'http://localhost:8080/hls/')
+        
+        # Se tivermos o request e a URL configurada contiver localhost ou for relativa,
+        # ajustamos para usar o host real do request.
+        if request:
+            current_host = request.get_host().split(':')[0]
+            if 'localhost' in nginx_url or '127.0.0.1' in nginx_url:
+                import re
+                # Substitui localhost/127.0.0.1 pelo host real mantendo o restante
+                nginx_url = re.sub(r'(localhost|127\.0\.0\.1)', current_host, nginx_url)
+            elif nginx_url.startswith('/'):
+                # Se for caminho relativo, monta a URL absoluta
+                base = request.build_absolute_uri('/')[:-1]
+                nginx_url = f"{base}{nginx_url}"
+
         # Garantir que a URL termina com /
         if not nginx_url.endswith('/'):
             nginx_url += '/'
         return f"{nginx_url}{stream_id}/stream.m3u8"
     else:
         # Fallback para Django
-        return f"/stream/hls/{stream_id}/stream.m3u8"
+        url = f"/stream/hls/{stream_id}/stream.m3u8"
+        if request:
+            return request.build_absolute_uri(url)
+        return url
 
 
 def start_hls_conversion(device_serial, channel, verification_code):
@@ -73,103 +90,92 @@ def start_hls_conversion(device_serial, channel, verification_code):
     
     # Arquivos de saída
     hls_playlist = os.path.join(stream_dir, 'stream.m3u8')
-    ps_file_path = os.path.join(stream_dir, 'buffer.ps')
     
     # Contadores e recursos globais para este stream
     frame_count = [0]
     total_bytes = [0]
     ffmpeg_process = [None]
-    ps_file = [None]  # Arquivo buffer para o FFmpeg ler
     stream_error = [None]
     ffmpeg_errors = []
     
     def on_stream_data(handle, dtype, subtype, data, length):
         """
         Callback chamado quando dados do stream são recebidos.
-        Salva o stream bruto em um arquivo .ps para o FFmpeg ler de forma desacoplada.
+        Envia os dados diretamente para o stdin do FFmpeg (Pipe).
         """
         if dtype == 0:  # Dados de stream
-            # 1. Garantir que o arquivo PS esteja aberto
-            if not ps_file[0]:
+            # 1. Iniciar FFmpeg no cabeçalho ou no primeiro frame se necessário
+            if not ffmpeg_process[0] and (subtype == 1 or frame_count[0] == 0):
+                print(f"🎬 Iniciando FFmpeg para stream {stream_id} (Via Pipe)...")
+                
+                ffmpeg_cmd = [
+                    'ffmpeg',
+                    '-y',
+                    '-fflags', '+genpts+discardcorrupt+nobuffer+flush_packets+igndts',
+                    '-analyzeduration', '1000000',
+                    '-probesize', '5000000',
+                    '-max_delay', '500000',
+                    '-thread_queue_size', '1024',
+                    '-i', 'pipe:0',             # Entrada via STDIN (Pipe)
+                    '-c:v', 'copy',
+                    '-an',
+                    '-copyts',
+                    '-avoid_negative_ts', 'make_zero',
+                    '-f', 'hls',
+                    '-hls_time', '2',
+                    '-hls_list_size', '5',
+                    '-hls_flags', 'delete_segments+independent_segments+temp_file+omit_endlist+split_by_time',
+                    '-hls_segment_type', 'mpegts',
+                    '-hls_segment_filename', os.path.join(stream_dir, 'segment_%03d.ts'),
+                    '-loglevel', 'info',
+                    hls_playlist
+                ]
+                
                 try:
-                    print(f"📄 Abrindo arquivo de buffer: {ps_file_path}")
-                    ps_file[0] = open(ps_file_path, 'wb')
+                    ffmpeg_process[0] = subprocess.Popen(
+                                ffmpeg_cmd,
+                                stdin=subprocess.PIPE,  # Habilitar entrada via pipe
+                                stdout=subprocess.DEVNULL,
+                                stderr=subprocess.PIPE,
+                                bufsize=0,              # Sem buffer para menor latência
+                                preexec_fn=os.setsid
+                            )
+                    
+                    # Thread para ler output do FFmpeg
+                    def read_ffmpeg_output():
+                        try:
+                            for line in ffmpeg_process[0].stderr:
+                                line_str = line.decode('utf-8', errors='ignore').strip()
+                                if line_str:
+                                    print(f"[FFmpeg-{stream_id}] {line_str}")
+                                    if 'error' in line_str.lower() or 'failed' in line_str.lower():
+                                        ffmpeg_errors.append(line_str)
+                                        if len(ffmpeg_errors) > 10:
+                                            ffmpeg_errors.pop(0)
+                        except: pass
+                    
+                    threading.Thread(target=read_ffmpeg_output, daemon=True).start()
+                    print(f"✅ FFmpeg iniciado para {stream_id} (PID: {ffmpeg_process[0].pid})")
                 except Exception as e:
-                    print(f"❌ Erro ao criar arquivo de buffer: {e}")
+                    print(f"❌ Erro ao iniciar FFmpeg: {e}")
                     return
 
-            # 2. Iniciar FFmpeg no cabeçalho ou no primeiro frame se necessário
-            if subtype == 1 or (not ffmpeg_process[0] and frame_count[0] == 0):
-                if not ffmpeg_process[0]:
-                    print(f"🎬 Iniciando FFmpeg para stream {stream_id} (Lendo de arquivo)...")
-                    
-                    ffmpeg_cmd = [
-                        'ffmpeg',
-                        '-y',
-                        '-fflags', '+genpts+discardcorrupt+nobuffer+flush_packets+igndts',
-                        '-analyzeduration', '1000000',
-                        '-probesize', '5000000',
-                        '-max_delay', '500000',
-                        '-thread_queue_size', '1024',
-                        '-follow', '1',            # MUDANÇA CRÍTICA: Seguir o arquivo enquanto ele cresce
-                        '-i', ps_file_path,        # Entrada: arquivo em vez de pipe
-                        '-c:v', 'copy',
-                        '-an',
-                        '-copyts',
-                        '-avoid_negative_ts', 'make_zero',
-                        '-f', 'hls',
-                        '-hls_time', '2',
-                        '-hls_list_size', '5',
-                        '-hls_flags', 'delete_segments+independent_segments+temp_file+omit_endlist+split_by_time',
-                        '-hls_segment_type', 'mpegts',
-                        '-hls_segment_filename', os.path.join(stream_dir, 'segment_%03d.ts'),
-                        '-loglevel', 'info',
-                        hls_playlist
-                    ]
-                    
-                    try:
-                        ffmpeg_process[0] = subprocess.Popen(
-                                    ffmpeg_cmd,
-                                    stdout=subprocess.DEVNULL,
-                                    stderr=subprocess.PIPE,
-                                    bufsize=32768,
-                                    preexec_fn=os.setsid
-                                )
-                        
-                        # Thread para ler output do FFmpeg
-                        def read_ffmpeg_output():
-                            try:
-                                for line in ffmpeg_process[0].stderr:
-                                    line_str = line.decode('utf-8', errors='ignore').strip()
-                                    if line_str:
-                                        print(f"[FFmpeg-{stream_id}] {line_str}")
-                                        if 'error' in line_str.lower() or 'failed' in line_str.lower():
-                                            ffmpeg_errors.append(line_str)
-                                            if len(ffmpeg_errors) > 10:
-                                                ffmpeg_errors.pop(0)
-                            except: pass
-                        
-                        threading.Thread(target=read_ffmpeg_output, daemon=True).start()
-                        print(f"✅ FFmpeg iniciado para {stream_id} (PID: {ffmpeg_process[0].pid})")
-                    except Exception as e:
-                        print(f"❌ Erro ao iniciar FFmpeg: {e}")
-                        return
-
-            # 3. Escrever dados no arquivo de buffer
-            if ps_file[0]:
+            # 2. Escrever dados no pipe do FFmpeg
+            if ffmpeg_process[0] and ffmpeg_process[0].stdin:
                 try:
-                    ps_file[0].write(data)
-                    # Flush frequente para o FFmpeg ver os dados imediatamente
-                    ps_file[0].flush()
+                    ffmpeg_process[0].stdin.write(data)
+                    ffmpeg_process[0].stdin.flush()
+                except (BrokenPipeError, IOError):
+                    print(f"⚠️ Pipe do FFmpeg fechado para {stream_id}")
                 except Exception as e:
-                    print(f"⚠️ Erro ao escrever no buffer PS: {e}")
+                    print(f"⚠️ Erro ao escrever no pipe do FFmpeg: {e}")
             
             if subtype == 2:
                 frame_count[0] += 1
                 total_bytes[0] += length
                 if frame_count[0] % 100 == 0:
                     mb = total_bytes[0] / 1024 / 1024
-                    print(f"📹 Stream {stream_id} - Frames: {frame_count[0]} | Buffer: {mb:.2f} MB")
+                    print(f"📹 Stream {stream_id} - Frames: {frame_count[0]} | Enviado: {mb:.2f} MB")
         
         elif dtype == 1:
             print(f"🔄 Reconectando ao stream {stream_id}...")
@@ -213,8 +219,6 @@ def start_hls_conversion(device_serial, channel, verification_code):
                 'client': client,
                 'handle': handle,
                 'ffmpeg': ffmpeg_process[0],
-                'ps_file': ps_file[0],         # Guardar para fechar depois
-                'ps_file_path': ps_file_path, # Guardar para deletar depois
                 'hls_file': hls_playlist,
                 'stream_dir': stream_dir,
                 'frame_count': frame_count,
@@ -309,18 +313,15 @@ def start_hls_conversion(device_serial, channel, verification_code):
             }
         
         finally:
-            # Cleanup: fechar arquivo buffer
-            if ps_file[0]:
-                try:
-                    ps_file[0].close()
-                    print(f"📄 Arquivo buffer fechado: {ps_file_path}")
-                except: pass
-            
             # Cleanup: fechar FFmpeg
             if ffmpeg_process[0]:
                 try:
                     print(f"🛑 Fechando FFmpeg do stream {stream_id}...")
-                    # FFmpeg lendo arquivo com -follow pode precisar de kill se o arquivo parar
+                    # Fechar stdin para sinalizar fim ao FFmpeg se ele ainda estiver rodando
+                    if ffmpeg_process[0].stdin:
+                        ffmpeg_process[0].stdin.close()
+                    
+                    # Forçar encerramento do grupo de processos
                     os.killpg(os.getpgid(ffmpeg_process[0].pid), 9)
                 except:
                     try:
@@ -335,13 +336,6 @@ def start_hls_conversion(device_serial, channel, verification_code):
                     client.cleanup()
                 except:
                     pass
-            
-            # Cleanup: deletar arquivo buffer se existir
-            if os.path.exists(ps_file_path):
-                try:
-                    os.remove(ps_file_path)
-                    print(f"📄 Arquivo buffer removido: {ps_file_path}")
-                except: pass
             
             # Remover dos streams ativos
             if stream_id in active_streams:
@@ -423,12 +417,6 @@ def stop_stream_by_id(stream_id):
     try:
         print(f"🛑 Parando stream {stream_id}...")
         
-        # Fechar arquivo buffer
-        if stream_info.get('ps_file'):
-            try:
-                stream_info['ps_file'].close()
-            except: pass
-        
         # Parar preview
         if stream_info.get('client') and stream_info.get('handle'):
             try:
@@ -440,18 +428,15 @@ def stop_stream_by_id(stream_id):
         # Parar FFmpeg
         if stream_info.get('ffmpeg'):
             try:
+                # Fechar stdin antes de matar o processo
+                if stream_info['ffmpeg'].stdin:
+                    stream_info['ffmpeg'].stdin.close()
                 os.killpg(os.getpgid(stream_info['ffmpeg'].pid), 9)
             except:
                 try:
                     stream_info['ffmpeg'].kill()
                 except:
                     pass
-        
-        # Remover arquivo buffer
-        if stream_info.get('ps_file_path') and os.path.exists(stream_info['ps_file_path']):
-            try:
-                os.remove(stream_info['ps_file_path'])
-            except: pass
         
         # Remover da lista de ativos
         del active_streams[stream_id]

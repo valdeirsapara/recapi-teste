@@ -1,5 +1,8 @@
+import os
+import datetime
 from django.db import models
 from django.utils import timezone
+from django.conf import settings
 from contrib.models import AuditoriaMixin
 
 
@@ -109,4 +112,62 @@ class StreamStatus(AuditoriaMixin):
         """Atualiza a última verificação"""
         self.ultima_verificacao = timezone.now()
         self.save(update_fields=['ultima_verificacao'])
+    
+    def tempo_iniciando(self):
+        """
+        Calcula quantos segundos o stream está em status 'INICIANDO'.
+        Retorna None se não estiver em status INICIANDO.
+        """
+        if self.status != self.StatusChoices.INICIANDO:
+            return None
+        
+        if not self.ultima_verificacao:
+            return None
+        
+        delta = timezone.now() - self.ultima_verificacao
+        return int(delta.total_seconds())
+    
+    def verificar_arquivo_hls(self):
+        """
+        Verifica se o arquivo HLS existe e está sendo atualizado.
+        Retorna um dicionário com informações sobre o arquivo:
+        - existe: bool
+        - caminho: str
+        - ultima_modificacao: datetime ou None
+        - esta_atualizado: bool (arquivo foi modificado nos últimos 10 segundos)
+        """
+        if not self.stream_id:
+            return {
+                'existe': False,
+                'caminho': None,
+                'ultima_modificacao': None,
+                'esta_atualizado': False
+            }
+        
+        # Caminho do arquivo HLS
+        hls_output_dir = os.path.join(settings.MEDIA_ROOT, 'hls_streams')
+        hls_file = os.path.join(hls_output_dir, self.stream_id, 'stream.m3u8')
+        
+        resultado = {
+            'existe': os.path.exists(hls_file),
+            'caminho': hls_file,
+            'ultima_modificacao': None,
+            'esta_atualizado': False
+        }
+        
+        if resultado['existe']:
+            # Obter timestamp da última modificação
+            try:
+                mtime = os.path.getmtime(hls_file)
+                resultado['ultima_modificacao'] = datetime.datetime.fromtimestamp(
+                    mtime, tz=datetime.timezone.utc
+                )
+                
+                # Verificar se foi modificado nos últimos 10 segundos
+                delta = timezone.now() - resultado['ultima_modificacao']
+                resultado['esta_atualizado'] = delta.total_seconds() < 10
+            except (OSError, ValueError):
+                pass
+        
+        return resultado
 

@@ -158,6 +158,12 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+# Nginx HLS Streaming
+# URL base do nginx para servir arquivos HLS
+# Se não configurado, usa Django como fallback
+NGINX_HLS_URL = os.environ.get('NGINX_HLS_URL', 'http://localhost:8080/hls/')
+USE_NGINX_HLS = os.environ.get('USE_NGINX_HLS', 'True').lower() == 'true'
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 

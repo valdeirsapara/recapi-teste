@@ -2,6 +2,7 @@
 Management command para criar as tasks periódicas iniciais do Celery Beat.
 
 Este script cria as seguintes tasks periódicas:
+- verificar_streams_iniciando: Verifica streams presos em INICIANDO (padrão: a cada 30 segundos)
 - verificar_e_manter_streamings: Verifica e mantém streamings ativos (padrão: a cada 5 minutos)
 - sincronizar_cameras_hikvision: Sincroniza câmeras da Hikvision (padrão: a cada 1 hora)
 - sincronizar_clientes_hikvision: Sincroniza clientes da Hikvision (padrão: a cada 1 hora)
@@ -43,16 +44,34 @@ class Command(BaseCommand):
             default=60,
             help='Intervalo em minutos para sincronizar clientes (padrão: 60)',
         )
+        parser.add_argument(
+            '--interval-timeout-iniciando',
+            type=int,
+            default=30,
+            help='Intervalo em segundos para verificar streams presos em INICIANDO (padrão: 30)',
+        )
 
     def handle(self, *args, **options):
         update = options['update']
         interval_verificacao = options['interval_verificacao']
         interval_cameras = options['interval_cameras']
         interval_clientes = options['interval_clientes']
+        interval_timeout_iniciando = options['interval_timeout_iniciando']
 
         self.stdout.write(self.style.SUCCESS('Criando tasks periódicas iniciais...'))
 
-        # 1. Task: verificar_e_manter_streamings
+        # 1. Task: verificar_streams_iniciando (alta frequência para detectar timeouts rapidamente)
+        self._criar_task_periodica(
+            name='Verificar Streams Presos em INICIANDO',
+            task='straming.verificar_streams_iniciando',
+            interval_seconds=interval_timeout_iniciando,
+            description='Verifica streams presos em status INICIANDO há mais de 60 segundos e tenta reiniciar',
+            enabled=True,
+            update=update,
+            use_seconds=True
+        )
+
+        # 2. Task: verificar_e_manter_streamings
         self._criar_task_periodica(
             name='Verificar e Manter Streamings',
             task='straming.verificar_e_manter_streamings',
@@ -62,7 +81,7 @@ class Command(BaseCommand):
             update=update
         )
 
-        # 2. Task: sincronizar_cameras_hikvision
+        # 3. Task: sincronizar_cameras_hikvision
         self._criar_task_periodica(
             name='Sincronizar Câmeras Hikvision',
             task='cameras.sincronizar_cameras_hikvision',
@@ -72,7 +91,7 @@ class Command(BaseCommand):
             update=update
         )
 
-        # 3. Task: sincronizar_clientes_hikvision
+        # 4. Task: sincronizar_clientes_hikvision
         self._criar_task_periodica(
             name='Sincronizar Clientes Hikvision',
             task='clientes.sincronizar_clientes_hikvision',
@@ -86,28 +105,38 @@ class Command(BaseCommand):
         self.stdout.write(self.style.WARNING('\nLembre-se de iniciar o Celery Beat para executar as tasks:'))
         self.stdout.write(self.style.WARNING('  celery -A config beat --loglevel=info'))
 
-    def _criar_task_periodica(self, name, task, interval_minutes, description, enabled=True, update=False):
+    def _criar_task_periodica(self, name, task, interval_minutes=None, interval_seconds=None, description=None, enabled=True, update=False, use_seconds=False):
         """
         Cria ou atualiza uma task periódica.
         
         Args:
             name: Nome da task periódica
             task: Nome completo da task (ex: 'straming.verificar_e_manter_streamings')
-            interval_minutes: Intervalo em minutos
+            interval_minutes: Intervalo em minutos (usado se use_seconds=False)
+            interval_seconds: Intervalo em segundos (usado se use_seconds=True)
             description: Descrição da task
             enabled: Se a task deve estar habilitada
             update: Se deve atualizar task existente
+            use_seconds: Se True, usa interval_seconds, senão usa interval_minutes
         """
         try:
             # Obter ou criar o intervalo
-            schedule, created = IntervalSchedule.objects.get_or_create(
-                every=interval_minutes,
-                period=IntervalSchedule.MINUTES,
-            )
+            if use_seconds and interval_seconds:
+                schedule, created = IntervalSchedule.objects.get_or_create(
+                    every=interval_seconds,
+                    period=IntervalSchedule.SECONDS,
+                )
+                interval_display = f"{interval_seconds} segundos"
+            else:
+                schedule, created = IntervalSchedule.objects.get_or_create(
+                    every=interval_minutes,
+                    period=IntervalSchedule.MINUTES,
+                )
+                interval_display = f"{interval_minutes} minutos"
             
             if created:
                 self.stdout.write(
-                    self.style.SUCCESS(f'  ✓ Criado intervalo: {interval_minutes} minutos')
+                    self.style.SUCCESS(f'  ✓ Criado intervalo: {interval_display}')
                 )
 
             # Verificar se a task já existe
@@ -118,11 +147,16 @@ class Command(BaseCommand):
                     # Atualizar task existente
                     periodic_task.task = task
                     periodic_task.interval = schedule
+                    # Limpar outros tipos de agendamento para evitar conflito (ValidationError)
+                    periodic_task.crontab = None
+                    periodic_task.solar = None
+                    periodic_task.clocked = None
+                    
                     periodic_task.enabled = enabled
                     periodic_task.description = description
                     periodic_task.save()
                     self.stdout.write(
-                        self.style.SUCCESS(f'  ✓ Atualizada: {name} (a cada {interval_minutes} minutos)')
+                        self.style.SUCCESS(f'  ✓ Atualizada: {name} (a cada {interval_display})')
                     )
                 else:
                     self.stdout.write(
@@ -139,7 +173,7 @@ class Command(BaseCommand):
                     start_time=timezone.now(),
                 )
                 self.stdout.write(
-                    self.style.SUCCESS(f'  ✓ Criada: {name} (a cada {interval_minutes} minutos)')
+                    self.style.SUCCESS(f'  ✓ Criada: {name} (a cada {interval_display})')
                 )
 
         except Exception as e:

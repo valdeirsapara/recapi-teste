@@ -18,7 +18,7 @@ class Camera(AuditoriaMixin):
     status = models.BooleanField(default=True)
     verification_code = models.CharField(
         max_length=64, 
-        default='sdk123456',
+        default='123456789',
         help_text='Código de verificação da câmera para streaming'
     )
     custom_fields = models.JSONField(null=True, blank=True)

@@ -3,6 +3,7 @@ import psutil
 from celery import shared_task
 from django.utils import timezone
 from cameras.models import Camera
+from services.hikvision.devices import DevicesService
 from .models import StreamStatus
 from .utils import start_hls_conversion, active_streams, stop_stream_by_id
 
@@ -76,6 +77,13 @@ def verificar_e_manter_streamings(self):
     }
 
 
+def get_channel_camera(camera:Camera):
+    response = DevicesService().get_channels(device_serial=camera.serial)
+    print(response)
+    if response.get("errorCode") == "0" and response.get("data"):
+        return response["data"][0].get("channelNo")
+    return None
+
 @shared_task(bind=True, name='straming.iniciar_streaming_camera', queue='streaming')
 def iniciar_streaming_camera(self, camera_id):
     """
@@ -109,7 +117,11 @@ def iniciar_streaming_camera(self, camera_id):
     
     try:
         # Iniciar streaming (canal padrão: 1)
-        channel = 1
+        # TODO  transformar em um task periodica para sempre ter um channel ativo
+        channel = get_channel_camera(camera)
+        if not channel:
+            stream_status.marcar_erro("Channel não encontrado")
+            return {'status': 'error', 'message': 'Channel não encontrado'}
         result = start_hls_conversion(
             device_serial=camera.serial,
             channel=channel,

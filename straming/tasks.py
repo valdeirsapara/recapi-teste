@@ -234,6 +234,31 @@ def verificar_e_manter_streamings(self):
     }
 
 
+@shared_task(bind=True, name='straming.reiniciar_streamings_com_erro')
+def reiniciar_streamings_com_erro(self):
+    """
+    Task periódica que tenta reiniciar streamings que estão em status ERRO.
+    Filtra por status ERRO e tenta disparar a task de início.
+    """
+    streams_com_erro = StreamStatus.objects.filter(
+        status=StreamStatus.StatusChoices.ERRO,
+        camera__status=True,
+        camera__desativado_em__isnull=True
+    )
+    
+    reiniciados = 0
+    
+    for stream in streams_com_erro:
+        print(f"🔄 Tentativa de recuperação: Reiniciando stream com erro da câmera {stream.camera.serial}")
+        iniciar_streaming_camera.delay(stream.camera.id)
+        reiniciados += 1
+        
+    return {
+        'reiniciados': reiniciados,
+        'timestamp': timezone.now().isoformat()
+    }
+
+
 def get_channel_camera(camera:Camera):
     response = DevicesService().get_channels(device_serial=camera.serial)
     print(response)

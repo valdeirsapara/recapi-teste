@@ -50,6 +50,12 @@ class Command(BaseCommand):
             default=30,
             help='Intervalo em segundos para verificar streams presos em INICIANDO (padrão: 30)',
         )
+        parser.add_argument(
+            '--interval-retry-erro',
+            type=int,
+            default=10,
+            help='Intervalo em segundos para tentar reiniciar streams com erro (padrão: 10)',
+        )
 
     def handle(self, *args, **options):
         update = options['update']
@@ -57,6 +63,7 @@ class Command(BaseCommand):
         interval_cameras = options['interval_cameras']
         interval_clientes = options['interval_clientes']
         interval_timeout_iniciando = options['interval_timeout_iniciando']
+        interval_retry_erro = options['interval_retry_erro']
 
         self.stdout.write(self.style.SUCCESS('Criando tasks periódicas iniciais...'))
 
@@ -71,7 +78,18 @@ class Command(BaseCommand):
             use_seconds=True
         )
 
-        # 2. Task: verificar_e_manter_streamings
+        # 2. Task: reiniciar_streamings_com_erro (tentativa rápida de recuperação)
+        self._criar_task_periodica(
+            name='Reiniciar Streamings com Erro',
+            task='straming.reiniciar_streamings_com_erro',
+            interval_seconds=interval_retry_erro,
+            description='Tenta reiniciar streamings que falharam (status ERRO) a cada 10 segundos',
+            enabled=True,
+            update=update,
+            use_seconds=True
+        )
+
+        # 3. Task: verificar_e_manter_streamings
         self._criar_task_periodica(
             name='Verificar e Manter Streamings',
             task='straming.verificar_e_manter_streamings',
@@ -81,7 +99,7 @@ class Command(BaseCommand):
             update=update
         )
 
-        # 3. Task: sincronizar_cameras_hikvision
+        # 4. Task: sincronizar_cameras_hikvision
         self._criar_task_periodica(
             name='Sincronizar Câmeras Hikvision',
             task='cameras.sincronizar_cameras_hikvision',
@@ -91,7 +109,7 @@ class Command(BaseCommand):
             update=update
         )
 
-        # 4. Task: sincronizar_clientes_hikvision
+        # 5. Task: sincronizar_clientes_hikvision
         self._criar_task_periodica(
             name='Sincronizar Clientes Hikvision',
             task='clientes.sincronizar_clientes_hikvision',

@@ -192,9 +192,11 @@ SWAGGER_SETTINGS = {
             "in": "header",
             "description": 'Token-based authentication with required prefix "Token"',
         },
-    }
+    },
+    "DEFAULT_SCHEMES": ["https", "http"],
 }
 
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 LOGIN_URL = 'admin:login'
 

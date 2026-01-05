@@ -11,21 +11,6 @@ os.makedirs(HLS_OUTPUT_DIR, exist_ok=True)
 active_streams = {}
 
 
-def get_hls_url(stream_id):
-    """
-    Retorna a URL do arquivo HLS, usando nginx se disponível, ou Django como fallback.
-    """
-    if getattr(settings, 'USE_NGINX_HLS', True):
-        nginx_url = getattr(settings, 'NGINX_HLS_URL', 'http://localhost:8080/hls/')
-        # Garantir que a URL termina com /
-        if not nginx_url.endswith('/'):
-            nginx_url += '/'
-        return f"{nginx_url}{stream_id}/stream.m3u8"
-    else:
-        # Fallback para Django
-        return f"/stream/hls/{stream_id}/stream.m3u8"
-
-
 def start_hls_conversion(device_serial, channel, verification_code):
     """
     Inicia o processo de captura e conversão para HLS
@@ -105,6 +90,7 @@ def start_hls_conversion(device_serial, channel, verification_code):
                     
                     ffmpeg_cmd = [
                         'ffmpeg',
+<<<<<<< HEAD
                         '-y',
                         '-fflags', '+genpts+discardcorrupt+nobuffer+flush_packets+igndts',
                         '-analyzeduration', '1000000',
@@ -120,6 +106,28 @@ def start_hls_conversion(device_serial, channel, verification_code):
                         '-f', 'hls',
                         '-hls_time', '2',
                         '-hls_list_size', '5',
+=======
+                        '-y',  # Sobrescrever arquivo se existir
+                        '-fflags', '+genpts+discardcorrupt+nobuffer+flush_packets',
+                        # genpts: Gera timestamps se não existirem
+                        # discardcorrupt: Descarta frames corrompidos
+                        # nobuffer: Sem buffering extra
+                        # flush_packets: Flush imediato de pacotes
+                        '-analyzeduration', '500000',      # 0.5s (REDUZIDO de 1s - inicialização mais rápida)
+                        '-probesize', '2000000',           # 2MB (REDUZIDO de 5MB - menos RAM por câmera)
+                        '-max_delay', '100000',            # 0.1s (REDUZIDO de 0.5s - menor latência)
+                        '-thread_queue_size', '256',       # 256 (REDUZIDO de 2048 - menos RAM: ~12.8MB vs ~102MB)
+                        '-f', 'mpegts',                    # NOVO: Forçar formato MPEG-TS (stream PS da Hikvision)
+                        '-i', 'pipe:0',                    # Entrada: stdin
+                        '-c:v', 'copy',   # Copiar vídeo sem recodificar
+                        '-an',            # Sem áudio (muitas câmeras não têm áudio)
+                        '-copyts',                         # NOVO: Preservar timestamps originais
+                        '-avoid_negative_ts', 'make_zero', # NOVO: Evitar timestamps negativos
+                        '-max_interleave_delta', '0',      # NOVO: Sem delay de interleaving
+                        '-f', 'hls',      # Formato de saída: HLS
+                        '-hls_time', '2', # Duração de cada segmento (2 segundos)
+                        '-hls_list_size', '5',  # Manter últimos 10 segmentos
+>>>>>>> parent of 5fd7013 (Enhance HLS streaming support and error handling)
                         '-hls_flags', 'delete_segments+independent_segments+temp_file+omit_endlist+split_by_time',
                         '-hls_segment_type', 'mpegts',
                         '-hls_segment_filename', os.path.join(stream_dir, 'segment_%03d.ts'),
@@ -154,6 +162,7 @@ def start_hls_conversion(device_serial, channel, verification_code):
                     except Exception as e:
                         print(f"❌ Erro ao iniciar FFmpeg: {e}")
                         return
+<<<<<<< HEAD
 
             # 3. Escrever dados no arquivo de buffer
             if ps_file[0]:
@@ -165,6 +174,33 @@ def start_hls_conversion(device_serial, channel, verification_code):
                     print(f"⚠️ Erro ao escrever no buffer PS: {e}")
             
             if subtype == 2:
+=======
+                
+                # Enviar cabeçalho para FFmpeg
+                if ffmpeg_process[0] and ffmpeg_process[0].stdin:
+                    try:
+                        ffmpeg_process[0].stdin.write(data)
+                        if frame_count[0] % 10 == 0:  # Flush a cada 10 frames
+                            ffmpeg_process[0].stdin.flush()
+
+                    except (BrokenPipeError, IOError) as e:
+                        print(f"⚠️ Erro ao enviar cabeçalho para FFmpeg: {e}")
+                        stream_error[0] = {
+                            "status": "error",
+                            "message": f"Erro ao enviar dados para FFmpeg: {e}"
+                        }
+                        return
+            
+            elif subtype == 2:  # Dados do stream (NET_DVR_STREAMDATA)
+                # Enviar dados para FFmpeg
+                if ffmpeg_process[0] and ffmpeg_process[0].stdin:
+                    try:
+                        ffmpeg_process[0].stdin.write(data)
+                        ffmpeg_process[0].stdin.flush()
+                    except (BrokenPipeError, IOError):
+                        pass  # FFmpeg foi fechado
+                
+>>>>>>> parent of 5fd7013 (Enhance HLS streaming support and error handling)
                 frame_count[0] += 1
                 total_bytes[0] += length
                 if frame_count[0] % 100 == 0:
@@ -205,8 +241,7 @@ def start_hls_conversion(device_serial, channel, verification_code):
             
             print(f"✅ Streaming iniciado! (handle={handle})")
             print(f"💡 Arquivos HLS serão gerados em: {stream_dir}")
-            hls_url = get_hls_url(stream_id)
-            print(f"💡 Playlist: {hls_url}")
+            print(f"💡 Playlist: /stream/hls/{stream_id}/stream.m3u8")
             
             # Guardar informações do stream ativo
             active_streams[stream_id] = {
@@ -241,42 +276,44 @@ def start_hls_conversion(device_serial, channel, verification_code):
                     else:
                         print(f"⏳ Aguardando FFmpeg gerar arquivo HLS... ({loop_count}s)")
                 
-            # Verificar se FFmpeg ainda está rodando
-            if ffmpeg_process[0] and ffmpeg_process[0].poll() is not None:
-                # FFmpeg terminou/crashou
-                exit_code = ffmpeg_process[0].returncode
-                print(f"❌ FFmpeg terminou inesperadamente! Exit code: {exit_code}")
-                
-                # Coletar saída de erro detalhada
-                ffmpeg_error_msg = f"FFmpeg falhou (Exit Code: {exit_code})"
-                if ffmpeg_errors:
-                    # Incluir as últimas mensagens de erro que capturamos
-                    detalhes = " | ".join(ffmpeg_errors[-5:])
-                    ffmpeg_error_msg += f". Erros capturados: {detalhes}"
-                
-                stream_error[0] = {
-                    "status": "error",
-                    "message": ffmpeg_error_msg,
-                    "ffmpeg_exit_code": exit_code,
-                    "device_serial": device_serial
-                }
-                # Remover do active_streams para parar o loop
-                if stream_id in active_streams:
-                    del active_streams[stream_id]
+                # Verificar se FFmpeg ainda está rodando
+                if ffmpeg_process[0] and ffmpeg_process[0].poll() is not None:
+                    # FFmpeg terminou/crashou
+                    exit_code = ffmpeg_process[0].returncode
+                    print(f"❌ FFmpeg terminou inesperadamente! Exit code: {exit_code}")
+                    # Capturar erros do FFmpeg
+                    ffmpeg_error_msg = f"FFmpeg terminou com código {exit_code}"
+                    if ffmpeg_errors:
+                        ffmpeg_error_msg += f" | Últimos erros: {' | '.join(ffmpeg_errors[-5:])}"
+                    stream_error[0] = {
+                        "status": "error",
+                        "message": f"FFmpeg falhou: {ffmpeg_error_msg}",
+                        "ffmpeg_exit_code": exit_code,
+                        "device_serial": device_serial
+                    }
+                    # Remover do active_streams para parar o loop
+                    if stream_id in active_streams:
+                        del active_streams[stream_id]
         
         except HPNetSDKError as e:
-            error_message = f"Erro do SDK: {str(e)} (Código: {e.code})"
-            print(f"❌ {error_message}")
+            error_message = str(e)
+            print(f"❌ Erro do SDK: {e}")
+            print(f"   Código: {e.code}")
             
             # Mensagens específicas para cada tipo de erro
             if e.code == 401:
-                error_message += " - Autenticação falhou (verifique AK/SK ou código de verificação)"
+                error_message = "Autenticação falhou - verifique AK/SK ou código de verificação"
+                print("   💡 Verifique suas credenciais (AK/SK) e código de verificação")
             elif e.code == 200006:
-                error_message += f" - Chave de criptografia incorreta. Verifique o verification_code da câmera {device_serial}."
+                error_message = f"Chave de criptografia de vídeo incorreta (código 200006). O código de verificação '{verification_code}' está incorreto para a câmera {device_serial}. Verifique o código de verificação no Django Admin."
+                print(f"   💡 Código de verificação incorreto: '{verification_code}'")
+                print(f"   💡 Verifique o verification_code da câmera {device_serial} no Django Admin")
             elif e.code == 801:
-                error_message += " - Câmera está offline ou inacessível"
+                error_message = "Câmera está offline ou inacessível"
+                print("   💡 Câmera está offline ou inacessível")
             elif e.code == 410:
-                error_message += " - Limite de streams simultâneos atingido"
+                error_message = "Limite de streams simultâneos atingido"
+                print("   💡 Limite de streams simultâneos atingido")
             
             # Armazenar erro para retornar à task
             stream_error[0] = {
@@ -285,25 +322,19 @@ def start_hls_conversion(device_serial, channel, verification_code):
                 "error_code": e.code,
                 "device_serial": device_serial
             }
-            # Não levantar exceção aqui para permitir que a thread termine graciosamente
-            return
-
+            raise RuntimeError(f"Erro do SDK: {e} (Código: {e.code})")
         
         except Exception as e:
             import traceback
             error_traceback = traceback.format_exc()
-            # Pegar apenas a última parte do traceback para não estourar o banco
-            short_traceback = error_traceback.split('\n')[-3:]
-            short_traceback = " | ".join([line.strip() for line in short_traceback if line.strip()])
-            
-            error_message = f"Erro inesperado: {type(e).__name__}: {str(e)} (Local: {short_traceback})"
+            error_message = f"Erro inesperado no streaming: {type(e).__name__}: {str(e)}"
             print(f"❌ {error_message}")
             print(error_traceback)
             
             # Armazenar erro para retornar à task com detalhes técnicos
             stream_error[0] = {
                 "status": "error",
-                "message": error_message,
+                "message": f"{error_message} | Traceback: {error_traceback[:500]}",
                 "device_serial": device_serial,
                 "error_type": type(e).__name__
             }
@@ -364,7 +395,7 @@ def start_hls_conversion(device_serial, channel, verification_code):
         return {
             "status": "started",
             "stream_id": stream_id,
-            "hls_url": get_hls_url(stream_id),
+            "hls_url": f"/stream/hls/{stream_id}/stream.m3u8",
             "stream_dir": stream_dir
         }
     else:
@@ -377,36 +408,48 @@ def start_hls_conversion(device_serial, channel, verification_code):
             return {
                 "status": "started",
                 "stream_id": stream_id,
-                "hls_url": get_hls_url(stream_id),
+                "hls_url": f"/stream/hls/{stream_id}/stream.m3u8",
                 "stream_dir": stream_dir
             }
         else:
-            # Coletar informações técnicas detalhadas para debug no banco
+            # Coletar informações técnicas para debug
             error_details = []
-            error_details.append(f"Timeout: Stream não iniciou após 3s")
+            error_details.append(f"Stream não iniciado após 3 segundos")
+            error_details.append(f"Device Serial: {device_serial}")
+            error_details.append(f"Channel: {channel}")
+            error_details.append(f"Stream ID: {stream_id}")
+            error_details.append(f"Stream Dir: {stream_dir}")
             
-            # Verificar FFmpeg
+            # Verificar se FFmpeg foi iniciado
             if ffmpeg_process[0]:
-                ret = ffmpeg_process[0].poll()
-                if ret is not None:
-                    error_details.append(f"FFmpeg morreu (Code: {ret})")
+                if ffmpeg_process[0].poll() is not None:
+                    error_details.append(f"FFmpeg terminou com código: {ffmpeg_process[0].returncode}")
+                    # Adicionar erros capturados do FFmpeg se disponíveis
                     if ffmpeg_errors:
-                        error_details.append(f"FFmpeg Err: {' '.join(ffmpeg_errors[-3:])}")
+                        error_details.append(f"FFmpeg errors: {' | '.join(ffmpeg_errors[-5:])}")
                 else:
-                    error_details.append("FFmpeg rodando mas sem arquivos")
+                    error_details.append("FFmpeg ainda está rodando")
             else:
-                error_details.append("FFmpeg não disparado")
+                error_details.append("FFmpeg não foi iniciado")
             
-            # Verificar SDK/Câmera info
-            error_details.append(f"Serial: {device_serial}")
-            error_details.append(f"Canal: {channel}")
+            # Verificar se arquivo HLS existe
+            if os.path.exists(hls_playlist):
+                error_details.append(f"Arquivo HLS existe: {hls_playlist}")
+            else:
+                error_details.append(f"Arquivo HLS não existe: {hls_playlist}")
+            
+            # Verificar se diretório existe
+            if os.path.exists(stream_dir):
+                files = os.listdir(stream_dir)
+                error_details.append(f"Arquivos no diretório: {files}")
+            else:
+                error_details.append(f"Diretório não existe: {stream_dir}")
             
             error_message = " | ".join(error_details)
             
             return {
                 "status": "error",
-                "message": error_message,
-                "ffmpeg_exit_code": ffmpeg_process[0].poll() if ffmpeg_process[0] else None
+                "message": error_message
             }
 
 

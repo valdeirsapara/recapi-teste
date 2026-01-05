@@ -1,6 +1,5 @@
 from rest_framework import serializers
 from .models import Camera
-from straming.utils import get_hls_url
 
 
 class CameraSerializer(serializers.ModelSerializer):
@@ -14,23 +13,12 @@ class CameraSerializer(serializers.ModelSerializer):
     def get_streaming_url(self, obj):
         """
         Retorna a URL do streaming HLS da câmera.
-        Usa o stream_id do StreamStatus se disponível, caso contrário usa o padrão.
+        O streaming sempre deve estar rodando (gerenciado por tasks periódicas).
         """
-        # Tentar obter stream_id do StreamStatus se existir
-        try:
-            if hasattr(obj, 'stream_status') and obj.stream_status.stream_id:
-                stream_id = obj.stream_status.stream_id
-            else:
-                # Fallback: usar canal padrão 1
-                channel = 1
-                stream_id = f"{obj.serial}_{channel}"
-        except Exception:
-            # Se houver erro, usar padrão
-            channel = 1
-            stream_id = f"{obj.serial}_{channel}"
-        
-        # Usar função get_hls_url para retornar URL do nginx ou Django
-        return get_hls_url(stream_id)
+        # Canal padrão é 1
+        channel = 1
+        stream_id = f"{obj.serial}_{channel}"
+        return f"/stream/hls/{stream_id}/stream.m3u8"
     
     def get_streaming_status(self, obj):
         """

@@ -43,7 +43,6 @@ services:
     command: celery -A config worker --loglevel=info
     volumes:
       - .:/app/src
-      - ./media/:/app/src/media/
     depends_on:
       - python
       - db
@@ -75,26 +74,13 @@ services:
     command: celery -A config beat --loglevel=info
     volumes:
       - .:/app/src
-      - ./media/:/app/src/media/
     depends_on:
       - python
       - db
       - redis
     env_file:
       - ./.env
-
-  nginx:
-    build:
-      context: ./docker/nginx
-      dockerfile: Dockerfile
-    ports:
-      - "8080:8080"
-    volumes:
-      - ./media/:/usr/share/nginx/html/media/
-      - ./media/hls_streams:/usr/share/nginx/html/hls_streams
-    depends_on:
-      - web
-    restart: unless-stopped
+  
 
 volumes:
   postgres_data:

@@ -144,7 +144,7 @@ def list_streams(request):
             'camera_id': stream_status.camera.id,
             'camera_nome': stream_status.camera.nome,
             'camera_serial': stream_status.camera.serial,
-            'hls_url': get_hls_url(stream_id),
+            'hls_url': f'/stream/hls/{stream_id}/stream.m3u8',
             'hls_file_exists': os.path.exists(hls_file),
             'status': stream_status.status,
             'iniciado_em': stream_status.iniciado_em.isoformat() if stream_status.iniciado_em else None,
@@ -196,47 +196,45 @@ def stop_stream(request):
     """
     Para um streaming HLS ativo
     
-    Envia uma task para o worker encerrar a captura e conversão do stream.
+    Encerra a captura e conversão do stream especificado.
     """
     stream_id = request.data.get('stream_id')
     
-    if not stream_id:
-        return Response({"error": "stream_id é obrigatório"}, status=400)
-    
-    from .models import StreamStatus
-    from .tasks import parar_streaming_camera
-    
-    try:
-        # Buscar o status do stream no banco para encontrar a câmera
-        stream_status = StreamStatus.objects.get(stream_id=stream_id)
-        
-        print(f"🛑 Solicitando parada do stream {stream_id} (Câmera {stream_status.camera.id})...")
-        
-        # Enviar task para o worker parar o stream
-        parar_streaming_camera.delay(stream_status.camera.id)
-        
-        return Response({
-            "status": "stop_requested",
-            "stream_id": stream_id,
-            "camera_id": stream_status.camera.id
-        })
-        
-    except StreamStatus.DoesNotExist:
-        # Se não achar no banco pelo stream_id, tentar ver se é um stream ativo localmente (fallback)
-        if stream_id in active_streams:
-            stop_stream_by_id(stream_id)
-            return Response({
-                "status": "stopped_local",
-                "stream_id": stream_id
-            })
-            
+    if not stream_id or stream_id not in active_streams:
         return Response({
             "error": "Stream não encontrado",
-            "stream_id": stream_id
+            "active_streams": list(active_streams.keys())
         }, status=404)
     
+    stream_info = active_streams[stream_id]
+    
+    try:
+        print(f"🛑 Parando stream {stream_id}...")
+        
+        # Parar preview
+        if stream_info.get('client') and stream_info.get('handle'):
+            stream_info['client'].stop_preview(stream_info['handle'])
+            stream_info['client'].cleanup()
+        
+        # Parar FFmpeg
+        if stream_info.get('ffmpeg'):
+            try:
+                stream_info['ffmpeg'].stdin.close()
+                stream_info['ffmpeg'].terminate()
+                stream_info['ffmpeg'].wait(timeout=2)
+            except:
+                stream_info['ffmpeg'].kill()
+        
+        # Remover da lista de ativos
+        del active_streams[stream_id]
+        
+        return Response({
+            "status": "stopped",
+            "stream_id": stream_id
+        })
+        
     except Exception as e:
-        print(f"❌ Erro ao solicitar parada do stream: {e}")
+        print(f"❌ Erro ao parar stream: {e}")
         return Response({
             "error": str(e),
             "status": "error"
@@ -302,7 +300,7 @@ def convert_ps_to_hls(request):
                 files = os.listdir(stream_dir)
                 return Response({
                     "status": "success",
-                    "hls_url": get_hls_url(stream_id),
+                    "hls_url": f"/stream/hls/{stream_id}/stream.m3u8",
                     "files": files,
                     "stream_dir": stream_dir
                 })

@@ -90,7 +90,6 @@ def start_hls_conversion(device_serial, channel, verification_code):
                     
                     ffmpeg_cmd = [
                         'ffmpeg',
-<<<<<<< HEAD
                         '-y',
                         '-fflags', '+genpts+discardcorrupt+nobuffer+flush_packets+igndts',
                         '-analyzeduration', '1000000',
@@ -106,28 +105,6 @@ def start_hls_conversion(device_serial, channel, verification_code):
                         '-f', 'hls',
                         '-hls_time', '2',
                         '-hls_list_size', '5',
-=======
-                        '-y',  # Sobrescrever arquivo se existir
-                        '-fflags', '+genpts+discardcorrupt+nobuffer+flush_packets',
-                        # genpts: Gera timestamps se não existirem
-                        # discardcorrupt: Descarta frames corrompidos
-                        # nobuffer: Sem buffering extra
-                        # flush_packets: Flush imediato de pacotes
-                        '-analyzeduration', '500000',      # 0.5s (REDUZIDO de 1s - inicialização mais rápida)
-                        '-probesize', '2000000',           # 2MB (REDUZIDO de 5MB - menos RAM por câmera)
-                        '-max_delay', '100000',            # 0.1s (REDUZIDO de 0.5s - menor latência)
-                        '-thread_queue_size', '256',       # 256 (REDUZIDO de 2048 - menos RAM: ~12.8MB vs ~102MB)
-                        '-f', 'mpegts',                    # NOVO: Forçar formato MPEG-TS (stream PS da Hikvision)
-                        '-i', 'pipe:0',                    # Entrada: stdin
-                        '-c:v', 'copy',   # Copiar vídeo sem recodificar
-                        '-an',            # Sem áudio (muitas câmeras não têm áudio)
-                        '-copyts',                         # NOVO: Preservar timestamps originais
-                        '-avoid_negative_ts', 'make_zero', # NOVO: Evitar timestamps negativos
-                        '-max_interleave_delta', '0',      # NOVO: Sem delay de interleaving
-                        '-f', 'hls',      # Formato de saída: HLS
-                        '-hls_time', '2', # Duração de cada segmento (2 segundos)
-                        '-hls_list_size', '5',  # Manter últimos 10 segmentos
->>>>>>> parent of 5fd7013 (Enhance HLS streaming support and error handling)
                         '-hls_flags', 'delete_segments+independent_segments+temp_file+omit_endlist+split_by_time',
                         '-hls_segment_type', 'mpegts',
                         '-hls_segment_filename', os.path.join(stream_dir, 'segment_%03d.ts'),
@@ -162,7 +139,6 @@ def start_hls_conversion(device_serial, channel, verification_code):
                     except Exception as e:
                         print(f"❌ Erro ao iniciar FFmpeg: {e}")
                         return
-<<<<<<< HEAD
 
             # 3. Escrever dados no arquivo de buffer
             if ps_file[0]:
@@ -174,33 +150,6 @@ def start_hls_conversion(device_serial, channel, verification_code):
                     print(f"⚠️ Erro ao escrever no buffer PS: {e}")
             
             if subtype == 2:
-=======
-                
-                # Enviar cabeçalho para FFmpeg
-                if ffmpeg_process[0] and ffmpeg_process[0].stdin:
-                    try:
-                        ffmpeg_process[0].stdin.write(data)
-                        if frame_count[0] % 10 == 0:  # Flush a cada 10 frames
-                            ffmpeg_process[0].stdin.flush()
-
-                    except (BrokenPipeError, IOError) as e:
-                        print(f"⚠️ Erro ao enviar cabeçalho para FFmpeg: {e}")
-                        stream_error[0] = {
-                            "status": "error",
-                            "message": f"Erro ao enviar dados para FFmpeg: {e}"
-                        }
-                        return
-            
-            elif subtype == 2:  # Dados do stream (NET_DVR_STREAMDATA)
-                # Enviar dados para FFmpeg
-                if ffmpeg_process[0] and ffmpeg_process[0].stdin:
-                    try:
-                        ffmpeg_process[0].stdin.write(data)
-                        ffmpeg_process[0].stdin.flush()
-                    except (BrokenPipeError, IOError):
-                        pass  # FFmpeg foi fechado
-                
->>>>>>> parent of 5fd7013 (Enhance HLS streaming support and error handling)
                 frame_count[0] += 1
                 total_bytes[0] += length
                 if frame_count[0] % 100 == 0:

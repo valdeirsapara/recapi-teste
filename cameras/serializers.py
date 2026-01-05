@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from .models import Camera
+from straming.utils import build_hls_url
 
 
 class CameraSerializer(serializers.ModelSerializer):
@@ -18,7 +19,8 @@ class CameraSerializer(serializers.ModelSerializer):
         # Canal padrão é 1
         channel = 1
         stream_id = f"{obj.serial}_{channel}"
-        return f"/stream/hls/{stream_id}/stream.m3u8"
+        request = self.context.get('request')
+        return build_hls_url(request, stream_id)
     
     def get_streaming_status(self, obj):
         """

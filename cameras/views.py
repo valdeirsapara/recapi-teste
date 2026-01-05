@@ -31,7 +31,8 @@ class CameraView(ModelViewSet):
                 page_size=request.query_params.get("page_size"),
             )
 
-        return Response(CameraSerializer(cameras, many=True).data)
+        serializer = CameraSerializer(cameras, many=True, context={'request': request})
+        return Response(serializer.data)
 
     @swagger_auto_schema(
         request_body=openapi.Schema(
@@ -94,7 +95,8 @@ class CameraView(ModelViewSet):
                 )
                 if camera:
                     camera.save()
-                    return Response(CameraSerializer(camera).data, status=status.HTTP_201_CREATED)
+                    serializer = CameraSerializer(camera, context={'request': request})
+                    return Response(serializer.data, status=status.HTTP_201_CREATED)
                 else:
                     return Response(
                         {"error": "Câmera já cadastrada"},
@@ -180,7 +182,8 @@ class CameraDetailView(ViewSet):
             )
             camera.save()
 
-            return Response(CameraSerializer(camera).data)
+            serializer = CameraSerializer(camera, context={'request': request})
+            return Response(serializer.data)
         except Exception as e:
             return Response(
                 {"error": f"Erro ao buscar na API Hikvision: {str(e)}"},

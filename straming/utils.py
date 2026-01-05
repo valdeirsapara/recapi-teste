@@ -11,7 +11,25 @@ os.makedirs(HLS_OUTPUT_DIR, exist_ok=True)
 active_streams = {}
 
 
-def start_hls_conversion(device_serial, channel, verification_code):
+def build_hls_url(request, stream_id):
+    """
+    Constrói a URL completa do HLS usando o domínio da requisição.
+    
+    Args:
+        request: Objeto request do Django/DRF
+        stream_id: ID do stream (ex: 'GE8046294_1')
+    
+    Returns:
+        URL completa (ex: 'http://meudominio.com/stream/hls/GE8046294_1/stream.m3u8')
+    """
+    path = f'/stream/hls/{stream_id}/stream.m3u8'
+    if request:
+        return request.build_absolute_uri(path)
+    # Fallback caso não tenha request (não deveria acontecer, mas por segurança)
+    return path
+
+
+def start_hls_conversion(device_serial, channel, verification_code, request=None):
     """
     Inicia o processo de captura e conversão para HLS
     Segue o padrão do exemplo.py
@@ -344,7 +362,7 @@ def start_hls_conversion(device_serial, channel, verification_code):
         return {
             "status": "started",
             "stream_id": stream_id,
-            "hls_url": f"/stream/hls/{stream_id}/stream.m3u8",
+            "hls_url": build_hls_url(request, stream_id),
             "stream_dir": stream_dir
         }
     else:
@@ -357,7 +375,7 @@ def start_hls_conversion(device_serial, channel, verification_code):
             return {
                 "status": "started",
                 "stream_id": stream_id,
-                "hls_url": f"/stream/hls/{stream_id}/stream.m3u8",
+                "hls_url": build_hls_url(request, stream_id),
                 "stream_dir": stream_dir
             }
         else:
